@@ -268,7 +268,7 @@ public class NotificationApiTests
     public async Task Test_invalid_configuration_returns_bad_request(string provider, string json)
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var test = await client.PostAsJsonAsync("/api/notifications/test", new NotificationTestRequest(null, provider, json));
 
