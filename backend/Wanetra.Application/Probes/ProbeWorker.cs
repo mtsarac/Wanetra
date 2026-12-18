@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -10,6 +11,7 @@ public sealed class ProbeWorker(
     IServiceScopeFactory scopeFactory,
     SettingsSnapshot settings,
     TimeProvider timeProvider,
+    Channel<OutageTransition> notifications,
     ILogger<ProbeWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan MinimumDelay = TimeSpan.FromSeconds(1);
@@ -63,8 +65,6 @@ public sealed class ProbeWorker(
         Dispatch(result.Transition);
     }
 
-    // Delivery can take as long as a provider timeout, and while the connection is down it fails by design.
-    // The retry worker picks up whatever this pass does not deliver, so the probe loop never waits for it.
     private void Dispatch(OutageTransition? transition)
     {
         if (transition is null)
@@ -72,20 +72,10 @@ public sealed class ProbeWorker(
             return;
         }
 
-        _ = Task.Run(async () =>
+        if (!notifications.Writer.TryWrite(transition))
         {
-            try
-            {
-                await using var scope = scopeFactory.CreateAsyncScope();
-                await scope.ServiceProvider
-                    .GetRequiredService<NotificationDispatcher>()
-                    .DispatchOutageAsync(transition.Trigger, transition.OutageId, CancellationToken.None);
-            }
-            catch (Exception exception)
-            {
-                logger.LogWarning(exception, "Outage notification dispatch failed; the retry worker will try again");
-            }
-        });
+            logger.LogWarning("Outage notification queue is full or closed; the retry worker will deliver it");
+        }
     }
 }
 
