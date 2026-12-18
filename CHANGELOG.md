@@ -4,6 +4,10 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Added
+
+- Release images are signed with keyless cosign through GitHub OIDC, and the README shows how to verify a tag.
+
 ### Changed
 
 - **Breaking:** every state-changing `/api` request now needs the `X-Wanetra-Request` header, even when sign-in is off and for `/api/auth/*`, logout included. The web UI already sends it; scripts must send it too.

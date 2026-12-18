@@ -49,6 +49,18 @@ docker compose up -d
 
 `latest` follows `main`. That is convenient for a homelab but it is not a fixed version. To pin a release or roll back, set `WANETRA_VERSION` to a published `X.Y.Z` or to `sha-<40-character commit SHA>` before pulling. Back up the volume first: rolling back the image does not undo database migrations.
 
+### Verifying the image
+
+Release images (the `X.Y.Z` tags) are signed with keyless [cosign](https://docs.sigstore.dev/cosign/) by the Release workflow, using GitHub's OIDC identity. Install cosign v3 or newer and verify the exact version you run; it prints the digest it verified:
+
+```sh
+cosign verify ghcr.io/mtsarac/wanetra:X.Y.Z \
+  --certificate-identity https://github.com/mtsarac/Wanetra/.github/workflows/release.yml@refs/tags/vX.Y.Z \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The signature covers the image digest, so the `X.Y` tag is covered too while it points at the same digest; keep the `X.Y.Z` tag in `--certificate-identity` even when you verify `X.Y`. Only digests promoted by a release are signed, so `latest` and `sha-<commit>` verify only while they point at a released digest. Only releases published after signing was added are signed; older releases, such as 0.4.3, do not verify.
+
 ## Configuration
 
 Most settings can be changed directly from the Settings page in the web UI. They take effect on the next test run or retention cleanup without restarting the container.
