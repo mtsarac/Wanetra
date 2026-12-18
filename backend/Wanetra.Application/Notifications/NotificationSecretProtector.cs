@@ -16,28 +16,26 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
     public string Protect(string provider, string configurationJson) =>
         Transform(provider, configurationJson, secretProtector.Protect);
 
-    public string Protect(string provider, string configurationJson, string? storedConfigurationJson, bool storedSecretsUnreadable)
+    public string Protect(string provider, string configurationJson, IReadOnlyCollection<string> retainedSecretPaths)
     {
         if (string.IsNullOrWhiteSpace(configurationJson) || ParseObject(configurationJson) is not { } root)
         {
             return configurationJson;
         }
 
-        if (!storedSecretsUnreadable
-            || string.IsNullOrWhiteSpace(storedConfigurationJson)
-            || ParseObject(storedConfigurationJson) is not { } stored)
+        if (retainedSecretPaths.Count == 0)
         {
             return Transform(provider, configurationJson, secretProtector.Protect);
         }
 
-        var storedValues = StoredValues(provider, stored);
+        var retained = new HashSet<string>(retainedSecretPaths, StringComparer.Ordinal);
         var changed = false;
         foreach (var target in SecretTargets(provider, root))
         {
             if (target.Owner[target.Name] is not JsonValue value
                 || !value.TryGetValue<string>(out var text)
                 || string.IsNullOrWhiteSpace(text)
-                || (storedValues.TryGetValue(target.Path, out var storedText) && storedText == text))
+                || retained.Contains(target.Path))
             {
                 continue;
             }
@@ -52,36 +50,44 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
     public string Unprotect(string provider, string configurationJson) =>
         Transform(provider, configurationJson, secretProtector.Unprotect);
 
-    public bool RetainsUnreadableSecret(string provider, string configurationJson, string? storedConfigurationJson)
+    public IReadOnlyList<string> RetainedSecretPaths(
+        string provider,
+        string storedConfigurationJson,
+        string? updateConfigurationJson)
     {
-        if (string.IsNullOrWhiteSpace(configurationJson)
-            || string.IsNullOrWhiteSpace(storedConfigurationJson)
-            || ParseObject(configurationJson) is not { } root
-            || ParseObject(storedConfigurationJson) is not { } stored)
+        if (string.IsNullOrWhiteSpace(storedConfigurationJson) || ParseObject(storedConfigurationJson) is not { } stored)
         {
-            return false;
+            return [];
         }
 
-        var storedValues = StoredValues(provider, stored);
-        return SecretTargets(provider, root).Any(target =>
-            target.Owner[target.Name] is JsonValue value
-            && value.TryGetValue<string>(out var text)
-            && storedValues.TryGetValue(target.Path, out var storedText)
-            && storedText == text);
-    }
-
-    private static Dictionary<string, string> StoredValues(string provider, JsonObject stored)
-    {
-        var storedValues = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var target in SecretTargets(provider, stored))
+        JsonObject? update = null;
+        if (!string.IsNullOrWhiteSpace(updateConfigurationJson))
         {
-            if (target.Owner[target.Name] is JsonValue value && value.TryGetValue<string>(out var text))
+            update = ParseObject(updateConfigurationJson);
+        }
+
+        var retained = new List<string>();
+        foreach (var (key, value) in stored)
+        {
+            if (update is not null
+                && update.TryGetPropertyValue(key, out var updated)
+                && !NotificationJson.IsBlank(updated))
             {
-                storedValues[target.Path] = text;
+                continue;
+            }
+
+            foreach (var target in TargetsFor(provider, stored, key, value))
+            {
+                if (target.Owner[target.Name] is JsonValue jsonValue
+                    && jsonValue.TryGetValue<string>(out var text)
+                    && !string.IsNullOrWhiteSpace(text))
+                {
+                    retained.Add(target.Path);
+                }
             }
         }
 
-        return storedValues;
+        return retained;
     }
 
     private string Transform(string provider, string configurationJson, Func<string, string> transform)
@@ -116,22 +122,30 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
     }
 
     private static IEnumerable<SecretTarget> SecretTargets(string provider, JsonObject root) =>
-        provider.ToLowerInvariant() switch
-        {
-            NtfyProvider => NamedTargets(root, PasswordField)
-                .Concat(NamedTargets(root, TokenField)),
-            WebhookProvider => root
-                .Where(property => string.Equals(property.Key, HeadersField, StringComparison.OrdinalIgnoreCase))
-                .Select(property => property.Value)
-                .OfType<JsonObject>()
-                .SelectMany(headers => headers.Select(child => new SecretTarget(headers, child.Key, child.Key))),
-            _ => Enumerable.Empty<SecretTarget>(),
-        };
+        root.SelectMany(property => TargetsFor(provider, root, property.Key, property.Value));
 
-    private static IEnumerable<SecretTarget> NamedTargets(JsonObject owner, string name) =>
-        owner
-            .Where(property => string.Equals(property.Key, name, StringComparison.OrdinalIgnoreCase))
-            .Select(property => new SecretTarget(owner, property.Key, property.Key));
+    private static IEnumerable<SecretTarget> TargetsFor(
+        string provider,
+        JsonObject root,
+        string propertyKey,
+        JsonNode? propertyValue)
+    {
+        switch (provider.ToLowerInvariant())
+        {
+            case NtfyProvider:
+                return string.Equals(propertyKey, PasswordField, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(propertyKey, TokenField, StringComparison.OrdinalIgnoreCase)
+                    ? [new SecretTarget(root, propertyKey, propertyKey)]
+                    : [];
+            case WebhookProvider:
+                return string.Equals(propertyKey, HeadersField, StringComparison.OrdinalIgnoreCase)
+                    && propertyValue is JsonObject headers
+                    ? headers.Select(child => new SecretTarget(headers, child.Key, propertyKey + "/" + child.Key))
+                    : [];
+            default:
+                return [];
+        }
+    }
 
     private static JsonObject? ParseObject(string configurationJson)
     {

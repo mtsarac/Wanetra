@@ -31,6 +31,7 @@ public sealed class NotificationConfigurationService(
                 continue;
             }
             string json;
+            IReadOnlyList<string> retainedSecretPaths;
             if (string.IsNullOrWhiteSpace(configuration.ConfigurationJson))
             {
                 if (existing is null)
@@ -39,12 +40,16 @@ public sealed class NotificationConfigurationService(
                 }
 
                 json = existing.ConfigurationJson;
+                retainedSecretPaths = RetainedSecretPaths(configuration.Provider, existing, null);
             }
             else
             {
                 json = existing is null
                     ? configuration.ConfigurationJson
                     : MergeBlankFields(existing.ConfigurationJson, configuration.ConfigurationJson);
+                retainedSecretPaths = existing is null
+                    ? []
+                    : RetainedSecretPaths(configuration.Provider, existing, configuration.ConfigurationJson);
             }
 
             NotificationConfigurationJson.EnsureUnambiguous(json);
@@ -55,8 +60,8 @@ public sealed class NotificationConfigurationService(
                 Provider = configuration.Provider,
                 Enabled = configuration.Enabled,
                 ConfigurationJson = json,
-                SecretsUnreadable = existing?.SecretsUnreadable == true
-                    && secretProtector.RetainsUnreadableSecret(configuration.Provider, json, existing.ConfigurationJson),
+                SecretsUnreadable = retainedSecretPaths.Count > 0,
+                RetainedSecretPaths = retainedSecretPaths,
                 CreatedAt = existing?.CreatedAt ?? now,
                 UpdatedAt = now,
             });
@@ -101,6 +106,14 @@ public sealed class NotificationConfigurationService(
 
         return FindProvider(provider)?.IsUnconfigured(configuration) ?? false;
     }
+
+    private IReadOnlyList<string> RetainedSecretPaths(
+        string provider,
+        NotificationConfiguration existing,
+        string? updateConfigurationJson) =>
+        existing.SecretsUnreadable
+            ? secretProtector.RetainedSecretPaths(provider, existing.ConfigurationJson, updateConfigurationJson)
+            : [];
 
     private static string MergeBlankFields(string storedJson, string updateJson)
     {

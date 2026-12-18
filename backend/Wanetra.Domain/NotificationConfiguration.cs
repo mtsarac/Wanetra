@@ -14,4 +14,6 @@ public class NotificationConfiguration
 
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+
+    public IReadOnlyList<string> RetainedSecretPaths { get; set; } = [];
 }
