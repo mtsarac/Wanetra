@@ -1,15 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { EChartsOption } from 'echarts'
-import * as echarts from 'echarts/core'
-import { LineChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
-import { CanvasRenderer } from 'echarts/renderers'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { api, getHistory, type MetricBaseline, type SpeedTestResult } from './lib/api'
-import { Button } from './components/ui/button'
-import { ConnectionSummary } from './connectivity/ConnectionSummary'
-
-echarts.use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
+import { useEffect, useRef, useState } from 'react'
+import { api, getHistory, type MetricBaseline } from '../lib/api'
+import { Button } from '../components/ui/button'
+import { ConnectionSummary } from '../connectivity/ConnectionSummary'
+import { formatNumber, formatTime } from './format'
+import { BaselineMetric, Metric } from './Metric'
+import { QualityChart } from './QualityChart'
+import { ThroughputChart } from './ThroughputChart'
 
 type Range = '6H' | '24H' | '7D' | '30D' | '90D' | 'Custom'
 
@@ -21,191 +18,7 @@ const ranges: Record<Exclude<Range, 'Custom'>, number> = {
   '90D': 90 * 24 * 60 * 60 * 1000,
 }
 
-function formatNumber(value: number | null | undefined, unit: string) {
-  return value == null ? '—' : `${value.toFixed(1)} ${unit}`
-}
-
-function formatTime(value: string | null | undefined) {
-  return value ? new Date(value).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '—'
-}
-function chartSummary(results: SpeedTestResult[], key: 'downloadMbps' | 'uploadMbps' | 'latencyMs' | 'jitterMs' | 'packetLossPercent') {
-  const values = results.map((r) => r[key]).filter((v): v is number => v != null)
-  if (!values.length) return { count: 0, min: null, max: null, latest: null }
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const latest = values[values.length - 1]
-  return { count: values.length, min, max, latest }
-}
-
-function Chart({ results }: { results: SpeedTestResult[] }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const option = useMemo<EChartsOption>(() => {
-    const css = getComputedStyle(document.documentElement)
-    const color = (token: string) => css.getPropertyValue(token).trim()
-    return {
-      animation: false,
-      tooltip: { trigger: 'axis', backgroundColor: color('--surface'), borderColor: color('--line'), textStyle: { color: color('--text'), fontFamily: 'JetBrains Mono Variable, monospace', fontSize: 13 } },
-      legend: { bottom: 0, textStyle: { color: color('--muted'), fontFamily: 'JetBrains Mono Variable, monospace', fontSize: 13 } },
-      grid: { left: 52, right: 20, top: 20, bottom: 44 },
-      xAxis: { type: 'time', axisLabel: { color: color('--muted'), fontSize: 12 }, axisLine: { lineStyle: { color: color('--line') } } },
-      yAxis: { type: 'value', axisLabel: { color: color('--muted'), fontSize: 12 }, splitLine: { lineStyle: { color: color('--line') } } },
-      series: [
-        { name: 'Download', type: 'line', smooth: true, showSymbol: false, lineStyle: { width: 2.5 }, itemStyle: { color: color('--blue') }, data: results.filter((r) => r.downloadMbps != null).map((r) => [r.timestamp, r.downloadMbps]) },
-        { name: 'Upload', type: 'line', smooth: true, showSymbol: false, lineStyle: { width: 2.5, type: 'dashed' }, itemStyle: { color: color('--green') }, data: results.filter((r) => r.uploadMbps != null).map((r) => [r.timestamp, r.uploadMbps]) },
-      ],
-    }
-  }, [results])
-
-  useEffect(() => {
-    if (!ref.current) return
-    const chart = echarts.init(ref.current)
-    chart.setOption(option)
-    const resize = () => chart.resize()
-    window.addEventListener('resize', resize)
-
-    return () => { window.removeEventListener('resize', resize); chart.dispose() }
-  }, [option])
-
-  const dl = chartSummary(results, 'downloadMbps')
-  const ul = chartSummary(results, 'uploadMbps')
-  const summaryLabel = `Throughput chart: download latest ${formatNumber(dl.latest, 'Mbps')}, upload latest ${formatNumber(ul.latest, 'Mbps')} over ${results.length} measurements.`
-
-  return (
-    <figure className="chart-figure" aria-label="Throughput history figure">
-      <div ref={ref} className="chart" role="img" aria-label={summaryLabel} />
-      <figcaption className="sr-only">
-        <table>
-          <caption>Throughput measurement summary</caption>
-          <thead>
-            <tr>
-              <th scope="col">Metric</th>
-              <th scope="col">Samples</th>
-              <th scope="col">Min</th>
-              <th scope="col">Max</th>
-              <th scope="col">Latest</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Download</th>
-              <td>{dl.count}</td>
-              <td>{formatNumber(dl.min, 'Mbps')}</td>
-              <td>{formatNumber(dl.max, 'Mbps')}</td>
-              <td>{formatNumber(dl.latest, 'Mbps')}</td>
-            </tr>
-            <tr>
-              <th scope="row">Upload</th>
-              <td>{ul.count}</td>
-              <td>{formatNumber(ul.min, 'Mbps')}</td>
-              <td>{formatNumber(ul.max, 'Mbps')}</td>
-              <td>{formatNumber(ul.latest, 'Mbps')}</td>
-            </tr>
-          </tbody>
-        </table>
-      </figcaption>
-    </figure>
-  )
-}
-
-function QualityChart({ results }: { results: SpeedTestResult[] }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const option = useMemo<EChartsOption>(() => {
-    const css = getComputedStyle(document.documentElement)
-    const color = (token: string) => css.getPropertyValue(token).trim()
-    return {
-      animation: false,
-      tooltip: { trigger: 'axis', backgroundColor: color('--surface'), borderColor: color('--line'), textStyle: { color: color('--text'), fontFamily: 'JetBrains Mono Variable, monospace', fontSize: 13 } },
-      legend: { bottom: 0, textStyle: { color: color('--muted'), fontFamily: 'JetBrains Mono Variable, monospace', fontSize: 13 } },
-      grid: { left: 52, right: 54, top: 20, bottom: 44 },
-      xAxis: { type: 'time', axisLabel: { color: color('--muted'), fontSize: 12 }, axisLine: { lineStyle: { color: color('--line') } } },
-      yAxis: [
-        { type: 'value', name: 'ms', axisLabel: { color: color('--muted'), fontSize: 12 }, splitLine: { lineStyle: { color: color('--line') } } },
-        { type: 'value', name: '%', position: 'right', axisLabel: { color: color('--muted'), fontSize: 12 }, splitLine: { show: false } },
-      ],
-      series: [
-        { name: 'Latency', type: 'line', smooth: true, showSymbol: false, lineStyle: { width: 2.5 }, itemStyle: { color: color('--yellow') }, data: results.filter((r) => r.latencyMs != null).map((r) => [r.timestamp, r.latencyMs]) },
-        { name: 'Jitter', type: 'line', smooth: true, showSymbol: false, lineStyle: { width: 2.5, type: 'dashed' }, itemStyle: { color: color('--violet') }, data: results.filter((r) => r.jitterMs != null).map((r) => [r.timestamp, r.jitterMs]) },
-        { name: 'Packet loss', type: 'line', smooth: true, showSymbol: false, lineStyle: { width: 2.5, type: 'dotted' }, yAxisIndex: 1, itemStyle: { color: color('--red') }, data: results.filter((r) => r.packetLossPercent != null).map((r) => [r.timestamp, r.packetLossPercent]) },
-      ],
-    }
-  }, [results])
-
-  useEffect(() => {
-    if (!ref.current) return
-    const chart = echarts.init(ref.current)
-    chart.setOption(option)
-    const resize = () => chart.resize()
-    window.addEventListener('resize', resize)
-    return () => { window.removeEventListener('resize', resize); chart.dispose() }
-  }, [option])
-
-  const lat = chartSummary(results, 'latencyMs')
-  const jit = chartSummary(results, 'jitterMs')
-  const summaryLabel = `Connection quality chart: latency latest ${formatNumber(lat.latest, 'ms')}, jitter latest ${formatNumber(jit.latest, 'ms')} over ${results.length} measurements.`
-
-  return (
-    <figure className="chart-figure" aria-label="Connection quality figure">
-      <div ref={ref} className="chart" role="img" aria-label={summaryLabel} />
-      <figcaption className="sr-only">
-        <table>
-          <caption>Connection quality measurement summary</caption>
-          <thead>
-            <tr>
-              <th scope="col">Metric</th>
-              <th scope="col">Samples</th>
-              <th scope="col">Min</th>
-              <th scope="col">Max</th>
-              <th scope="col">Latest</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Latency</th>
-              <td>{lat.count}</td>
-              <td>{formatNumber(lat.min, 'ms')}</td>
-              <td>{formatNumber(lat.max, 'ms')}</td>
-              <td>{formatNumber(lat.latest, 'ms')}</td>
-            </tr>
-            <tr>
-              <th scope="row">Jitter</th>
-              <td>{jit.count}</td>
-              <td>{formatNumber(jit.min, 'ms')}</td>
-              <td>{formatNumber(jit.max, 'ms')}</td>
-              <td>{formatNumber(jit.latest, 'ms')}</td>
-            </tr>
-          </tbody>
-        </table>
-      </figcaption>
-    </figure>
-  )
-}
-
-function Metric({ label, value, tone }: { label: string; value: string; tone: string }) {
-  return (
-    <div className="metric">
-      <span>{label}</span>
-      <strong className={tone}>{value}</strong>
-    </div>
-  )
-}
-
-function BaselineMetric({ label, metric }: { label: string; metric: MetricBaseline }) {
-  return (
-    <div className="baseline-metric">
-      <span>{label}</span>
-      {metric.available ? (
-        <>
-          <strong>{formatNumber(metric.latestMbps, 'Mbps')}</strong>
-          <small>Baseline {formatNumber(metric.baselineMbps, 'Mbps')} · {metric.percentChange == null ? '—' : `${metric.percentChange >= 0 ? '+' : ''}${metric.percentChange.toFixed(1)}%`}</small>
-        </>
-      ) : (
-        <small>Collecting baseline data · {metric.validSamples}/10 samples</small>
-      )}
-    </div>
-  )
-}
-
-function App() {
+export default function DashboardPage() {
   const client = useQueryClient()
   const [range, setRange] = useState<Range>('24H')
   const [customFrom, setCustomFrom] = useState(() => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10))
@@ -355,7 +168,7 @@ function App() {
           {history.isLoading ? (
             <div className="empty">Loading measurements…</div>
           ) : history.data?.length ? (
-            <Chart results={history.data} />
+            <ThroughputChart results={history.data} />
           ) : (
             <div className="empty">No measurements in selected range.</div>
           )}
@@ -437,5 +250,3 @@ function App() {
     </main>
   )
 }
-
-export default App
