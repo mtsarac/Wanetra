@@ -22,6 +22,27 @@ public static class DatabaseInitializer
             }
 
             var pending = (await dbContext.Database.GetPendingMigrationsAsync(cancellationToken)).ToList();
+            if (pending.Count > 0 && (await dbContext.Database.GetAppliedMigrationsAsync(cancellationToken)).Any())
+            {
+                await dbContext.Database.OpenConnectionAsync(cancellationToken);
+                try
+                {
+                    var backupPath = await DatabaseBackup.CreateAsync(
+                        dbContext.Database.GetDbConnection(),
+                        Path.Combine(directory ?? ".", DatabaseBackup.DirectoryName),
+                        DateTime.UtcNow,
+                        cancellationToken);
+                    logger.LogInformation(
+                        "Database backup written to {BackupPath} before applying {MigrationCount} migrations",
+                        backupPath,
+                        pending.Count);
+                }
+                finally
+                {
+                    await dbContext.Database.CloseConnectionAsync();
+                }
+            }
+
             await dbContext.Database.MigrateAsync(cancellationToken);
 
             logger.LogInformation("Database migration completed at {DatabasePath} ({MigrationCount} applied)", dataSource, pending.Count);

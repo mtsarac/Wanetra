@@ -61,6 +61,12 @@ cosign verify ghcr.io/mtsarac/wanetra:X.Y.Z \
 
 The signature covers the image digest, so the `X.Y` tag is covered too while it points at the same digest; keep the `X.Y.Z` tag in `--certificate-identity` even when you verify `X.Y`. Only digests promoted by a release are signed, so `latest` and `sha-<commit>` verify only while they point at a released digest. Only releases published after signing was added are signed; older releases, such as 0.4.3, do not verify.
 
+### Data and backups
+
+The database is `/data/wanetra.db`. It runs in SQLite WAL mode, so the workers writing results and the dashboard reading them do not block each other; the `wanetra.db-wal` and `wanetra.db-shm` files next to it belong to it and must be kept with it.
+
+Before applying pending migrations at startup, Wanetra writes a consistent copy of the database with `VACUUM INTO` to `/data/backups/wanetra-<UTC timestamp>.db` and keeps the five most recent copies. Nothing is written when there are no pending migrations, and a fresh install is not backed up because there is no data to lose. If the backup cannot be written, for example when the disk is full, startup stops instead of migrating without one. To restore one, stop the container, remove the leftover `wanetra.db-wal` and `wanetra.db-shm` files, and replace `wanetra.db` with the copy. The copies hold notification tokens and passwords, so treat them as secrets too.
+
 ## Configuration
 
 Most settings can be changed directly from the Settings page in the web UI. They take effect on the next test run or retention cleanup without restarting the container.
