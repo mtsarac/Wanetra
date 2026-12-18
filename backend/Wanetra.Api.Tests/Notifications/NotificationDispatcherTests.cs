@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -333,6 +334,8 @@ public class NotificationDispatcherTests
         public string Name => name;
 
         public void ValidateConfiguration(string configurationJson) { }
+
+        public bool IsUnconfigured(JsonObject configuration) => false;
         public List<NotificationMessage> Sent { get; } = [];
         public List<string> Attempts { get; } = [];
 

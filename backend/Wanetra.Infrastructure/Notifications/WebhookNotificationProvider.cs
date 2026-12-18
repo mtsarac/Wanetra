@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Wanetra.Application.Notifications;
 
 namespace Wanetra.Infrastructure.Notifications;
@@ -60,6 +61,8 @@ public sealed class WebhookNotificationProvider(HttpClient httpClient) : INotifi
     public string Name => "webhook";
 
     public void ValidateConfiguration(string configurationJson) => WebhookConfiguration.Parse(configurationJson);
+
+    public bool IsUnconfigured(JsonObject configuration) => NotificationJson.IsBlank(configuration["url"]);
 
     public async Task SendAsync(NotificationMessage message, string configurationJson, CancellationToken cancellationToken)
     {

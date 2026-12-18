@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -197,6 +198,8 @@ public class SpeedTestPersistenceTests
         public string Name => "webhook";
 
         public void ValidateConfiguration(string configurationJson) { }
+
+        public bool IsUnconfigured(JsonObject configuration) => false;
         public List<NotificationMessage> Sent { get; } = [];
 
         public Task SendAsync(NotificationMessage message, string configurationJson, CancellationToken cancellationToken)

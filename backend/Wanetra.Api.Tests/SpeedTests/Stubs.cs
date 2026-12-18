@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Wanetra.Application.Notifications;
 using Wanetra.Domain;
 using Wanetra.Infrastructure.Processes;
@@ -104,6 +105,8 @@ internal sealed class StubNotificationProvider(string name) : INotificationProvi
 {
     public string Name => name;
     public void ValidateConfiguration(string configurationJson) { }
+
+    public bool IsUnconfigured(JsonObject configuration) => false;
 
     public Task SendAsync(NotificationMessage message, string configurationJson, CancellationToken cancellationToken) =>
         Task.CompletedTask;
