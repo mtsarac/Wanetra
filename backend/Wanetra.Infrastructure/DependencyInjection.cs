@@ -12,6 +12,7 @@ using Wanetra.Infrastructure.Lan;
 using Wanetra.Infrastructure.Persistence;
 using Wanetra.Infrastructure.Probes;
 using Wanetra.Infrastructure.Processes;
+using Wanetra.Infrastructure.Notifications;
 using Wanetra.Infrastructure.SpeedTests;
 
 namespace Wanetra.Infrastructure;
@@ -42,6 +43,8 @@ public static class DependencyInjection
         services.AddScoped<IDeviceRepository, DeviceRepository>();
         services.AddHttpClient<NtfyNotificationProvider>();
         services.AddHttpClient<WebhookNotificationProvider>();
+        services.AddScoped<INotificationProvider, NtfyNotificationProvider>();
+        services.AddScoped<INotificationProvider, WebhookNotificationProvider>();
 
         services.AddSingleton<IProcessRunner, ProcessRunner>();
         services.AddSingleton<IProbeExecutor, NetworkProbeExecutor>();

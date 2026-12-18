@@ -1,9 +1,12 @@
 using Prometheus;
+using Wanetra.Application.Lan;
+using Wanetra.Application.Probes;
+using Wanetra.Application.SpeedTests;
 using Wanetra.Domain;
 
 namespace Wanetra.Api.Prometheus;
 
-public sealed class WanetraMetrics : IPrometheusMetrics, IProbeMetrics, ILanMetrics
+public sealed class WanetraMetrics : ISpeedTestMetrics, IProbeMetrics, ILanMetrics
 {
     private readonly Gauge downloadMbps;
     private readonly Gauge uploadMbps;

@@ -6,6 +6,7 @@ namespace Wanetra.Application.Notifications;
 
 public sealed class NotificationConfigurationService(
     INotificationConfigurationRepository repository,
+    IEnumerable<INotificationProvider> providers,
     TimeProvider timeProvider)
 {
     public Task<IReadOnlyList<NotificationConfiguration>> ListAsync(CancellationToken cancellationToken) =>
@@ -61,22 +62,18 @@ public sealed class NotificationConfigurationService(
         return prepared;
     }
 
-    public static void Validate(string provider, string configurationJson)
+    public void Validate(string provider, string configurationJson)
     {
-        if (string.Equals(provider, "ntfy", StringComparison.OrdinalIgnoreCase))
-        {
-            NtfyConfiguration.Parse(configurationJson);
-        }
-        else if (string.Equals(provider, "webhook", StringComparison.OrdinalIgnoreCase))
-        {
-            WebhookConfiguration.Parse(configurationJson);
-        }
-        else
-        {
-            throw new ArgumentException($"Unknown provider: {provider}", nameof(provider));
-        }
+        var notificationProvider = FindProvider(provider)
+            ?? throw new ArgumentException($"Unknown provider: {provider}", nameof(provider));
+        notificationProvider.ValidateConfiguration(configurationJson);
     }
-    private static bool IsUnconfigured(string provider, string configurationJson)
+
+    private INotificationProvider? FindProvider(string provider) =>
+        providers.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, provider, StringComparison.OrdinalIgnoreCase));
+
+    private bool IsUnconfigured(string provider, string configurationJson)
     {
         if (string.IsNullOrWhiteSpace(configurationJson))
         {
@@ -98,12 +95,7 @@ public sealed class NotificationConfigurationService(
             return false;
         }
 
-        return provider.ToLowerInvariant() switch
-        {
-            "ntfy" => IsBlank(configuration["serverUrl"]) && IsBlank(configuration["topic"]),
-            "webhook" => IsBlank(configuration["url"]),
-            _ => false,
-        };
+        return FindProvider(provider)?.IsUnconfigured(configuration) ?? false;
     }
 
     private static string MergeBlankFields(string storedJson, string updateJson)
@@ -127,7 +119,7 @@ public sealed class NotificationConfigurationService(
 
         foreach (var (key, storedValue) in stored)
         {
-            if (!update.TryGetPropertyValue(key, out var updatedValue) || IsBlank(updatedValue))
+            if (!update.TryGetPropertyValue(key, out var updatedValue) || NotificationJson.IsBlank(updatedValue))
             {
                 update[key] = storedValue?.DeepClone();
             }
@@ -135,10 +127,4 @@ public sealed class NotificationConfigurationService(
 
         return update.ToJsonString();
     }
-
-    private static bool IsBlank(JsonNode? value) =>
-        value is null
-        || value is JsonValue jsonValue
-            && jsonValue.TryGetValue<string>(out var text)
-            && string.IsNullOrWhiteSpace(text);
 }

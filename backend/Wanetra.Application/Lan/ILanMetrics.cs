@@ -1,4 +1,4 @@
-namespace Wanetra.Domain;
+namespace Wanetra.Application.Lan;
 
 public interface ILanMetrics
 {

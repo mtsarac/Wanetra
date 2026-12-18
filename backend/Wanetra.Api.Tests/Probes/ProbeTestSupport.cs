@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,10 @@ internal sealed class FakeGatewayDetector : IGatewayDetector
 internal sealed class RecordingProvider : INotificationProvider
 {
     public string Name => "webhook";
+
+    public void ValidateConfiguration(string configurationJson) { }
+
+    public bool IsUnconfigured(JsonObject configuration) => false;
 
     public bool Failing { get; set; }
 

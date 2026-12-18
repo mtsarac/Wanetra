@@ -1,6 +1,8 @@
-namespace Wanetra.Domain;
+using Wanetra.Domain;
 
-public interface IPrometheusMetrics
+namespace Wanetra.Application.SpeedTests;
+
+public interface ISpeedTestMetrics
 {
     void Initialize(SpeedTestResult? latestResult, SpeedTestResult? latestSuccessfulResult, bool connectionDegraded);
     void RecordSpeedTest(SpeedTestResult result);

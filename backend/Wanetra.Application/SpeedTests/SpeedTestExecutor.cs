@@ -10,7 +10,7 @@ public sealed class SpeedTestExecutor(
     ISpeedTestResultRepository repository,
     AlertEvaluationService alertEvaluationService,
     NotificationDispatcher notificationDispatcher,
-    IPrometheusMetrics metrics,
+    ISpeedTestMetrics metrics,
     TimeProvider timeProvider,
     ILogger<SpeedTestExecutor> logger)
 {

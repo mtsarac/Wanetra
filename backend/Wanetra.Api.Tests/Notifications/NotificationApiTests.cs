@@ -41,6 +41,35 @@ public class NotificationApiTests
         Assert.Equal(HttpStatusCode.BadRequest, enabled.StatusCode);
     }
 
+    [Theory]
+    [InlineData("ntfy", """{"serverUrl":"https://ntfy.sh","topic":""}""")]
+    [InlineData("ntfy", """{"serverUrl":"","topic":"wanetra"}""")]
+    public async Task Put_disabled_provider_with_one_required_field_rejects_incomplete_config(string provider, string json)
+    {
+        await using var factory = new WanetraApiFactory();
+        var client = factory.CreateApiClient();
+
+        var update = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
+            [new NotificationConfigurationUpdateRequest(provider, false, json)]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+    }
+
+    [Fact]
+    public async Task Put_disabled_unknown_provider_keeps_generic_empty_and_unknown_behaviour()
+    {
+        await using var factory = new WanetraApiFactory();
+        var client = factory.CreateApiClient();
+
+        var empty = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
+            [new NotificationConfigurationUpdateRequest("bogus", false, "")]));
+        Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
+        Assert.Empty((await empty.Content.ReadFromJsonAsync<NotificationConfigurationListResponse>())!.Configurations);
+
+        var unknown = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
+            [new NotificationConfigurationUpdateRequest("bogus", false, "{}")]));
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+    }
 
     [Fact]
     public async Task Put_persists_and_redacts_configuration()

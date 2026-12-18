@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Diagnostics;
 using Wanetra.Application.Startup;
+using Wanetra.Application.Lan;
+using Wanetra.Application.Probes;
+using Wanetra.Application.SpeedTests;
 using Wanetra.Api.Auth;
 using Wanetra.Api.Endpoints;
 using Prometheus;
@@ -50,7 +53,7 @@ var dataPath = Path.GetFullPath(
     builder.Configuration["WANETRA_DATA_PATH"] ?? "/data",
     builder.Environment.ContentRootPath);
 builder.Services.AddSingleton<WanetraMetrics>();
-builder.Services.AddSingleton<IPrometheusMetrics>(services => services.GetRequiredService<WanetraMetrics>());
+builder.Services.AddSingleton<ISpeedTestMetrics>(services => services.GetRequiredService<WanetraMetrics>());
 builder.Services.AddSingleton<IProbeMetrics>(services => services.GetRequiredService<WanetraMetrics>());
 builder.Services.AddSingleton<ILanMetrics>(services => services.GetRequiredService<WanetraMetrics>());
 builder.Services.AddApplication();

@@ -1,4 +1,5 @@
 using Wanetra.Application.Baselines;
+using Wanetra.Application.SpeedTests;
 using Wanetra.Application.Notifications;
 using Wanetra.Domain;
 
@@ -8,7 +9,7 @@ public sealed class AlertEvaluationService(
     IAlertStateRepository repository,
     INotificationConfigurationRepository notificationConfigurationRepository,
     BaselineService baselineService,
-    IPrometheusMetrics metrics,
+    ISpeedTestMetrics metrics,
     TimeProvider timeProvider)
 {
     public async Task SynchronizeRuleStateAsync(AlertRule? rule, CancellationToken cancellationToken)

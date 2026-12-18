@@ -1,4 +1,4 @@
-namespace Wanetra.Application.Notifications;
+namespace Wanetra.Infrastructure.Notifications;
 
 internal static class NotificationUrlValidator
 {

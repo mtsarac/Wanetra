@@ -23,7 +23,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<IPrometheusMetrics, NoopPrometheusMetrics>();
+        services.TryAddSingleton<ISpeedTestMetrics, NoopSpeedTestMetrics>();
         services.AddSingleton<SettingsSnapshot>();
         services.AddSingleton<StartupInitializer>();
         services.AddSingleton<SetupCodeProvider>();
@@ -42,8 +42,6 @@ public static class DependencyInjection
         }));
         services.AddHostedService<OutageNotificationWorker>();
         services.AddScoped<NotificationConfigurationService>();
-        services.AddScoped<INotificationProvider, NtfyNotificationProvider>();
-        services.AddScoped<INotificationProvider, WebhookNotificationProvider>();
         services.AddSingleton<SpeedTestCoordinator>();
         services.AddSingleton<ScheduleCalculator>();
         services.AddSingleton<ScheduleChangeSignal>();
