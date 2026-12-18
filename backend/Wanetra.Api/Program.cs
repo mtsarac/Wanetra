@@ -14,6 +14,14 @@ using Wanetra.Application.Maintenance;
 using Wanetra.Application.Settings;
 
 var builder = WebApplication.CreateBuilder(args);
+var extraAllowedHosts = builder.Configuration["WANETRA_ALLOWED_HOSTS"];
+if (!string.IsNullOrWhiteSpace(extraAllowedHosts))
+{
+    var configuredHosts = builder.Configuration["AllowedHosts"];
+    builder.Configuration["AllowedHosts"] = string.IsNullOrWhiteSpace(configuredHosts)
+        ? extraAllowedHosts
+        : $"{configuredHosts};{extraAllowedHosts}";
+}
 
 var dataPath = Path.GetFullPath(
     builder.Configuration["WANETRA_DATA_PATH"] ?? "/data",

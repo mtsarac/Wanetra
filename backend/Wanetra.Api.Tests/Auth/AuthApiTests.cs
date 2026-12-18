@@ -14,11 +14,7 @@ public class AuthApiTests
 
     private static HttpClient NewClient(WanetraApiFactory factory, bool csrfHeader = true)
     {
-        var client = factory.CreateClient();
-        if (csrfHeader)
-        {
-            client.DefaultRequestHeaders.Add(AuthMiddleware.CsrfHeader, "1");
-        }
+        var client = csrfHeader ? factory.CreateApiClient() : factory.CreateClient();
 
         return client;
     }
@@ -148,12 +144,11 @@ public class AuthApiTests
         await SetupAsync(factory, withHeader);
 
         using var withoutHeader = NewClient(factory, csrfHeader: false);
-        await withoutHeader.PostAsJsonAsync("/api/auth/login", new LoginRequest(Username, Password));
 
         var rejected = await withoutHeader.PostAsync("/api/speedtests/run", null);
         Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
         Assert.Equal("csrf_header_required", (await rejected.Content.ReadFromJsonAsync<ApiError>())!.Code);
-        Assert.Equal(HttpStatusCode.OK, (await withoutHeader.GetAsync("/api/settings")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await withHeader.GetAsync("/api/settings")).StatusCode);
     }
 
     [Fact]
@@ -274,5 +269,37 @@ public class AuthApiTests
 
         Assert.ThrowsAny<Exception>(() => factory.CreateClient());
         await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Csrf_header_is_required_when_sign_in_is_off()
+    {
+        await using var factory = new AuthApiFactory("disabled");
+        using var withoutHeader = factory.CreateClient();
+        using var withHeader = NewClient(factory);
+
+        var rejected = await withoutHeader.PostAsync("/api/devices/mark-all-known", null);
+        Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
+        Assert.Equal("csrf_header_required", (await rejected.Content.ReadFromJsonAsync<ApiError>())!.Code);
+
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await withHeader.PostAsync("/api/devices/mark-all-known", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await withoutHeader.GetAsync("/api/settings")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Csrf_header_is_required_for_public_auth_endpoints_including_logout()
+    {
+        await using var factory = new AuthApiFactory();
+        using var withoutHeader = factory.CreateClient();
+
+        foreach (var path in new[] { "/api/auth/login", "/api/auth/logout" })
+        {
+            var rejected = await withoutHeader.PostAsync(path, null);
+            Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
+            Assert.Equal("csrf_header_required", (await rejected.Content.ReadFromJsonAsync<ApiError>())!.Code);
+        }
+
+        using var withHeader = NewClient(factory);
+        Assert.Equal(HttpStatusCode.NoContent, (await withHeader.PostAsync("/api/auth/logout", null)).StatusCode);
     }
 }

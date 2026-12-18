@@ -58,7 +58,7 @@ public class LanNotificationAndMetricsTests
     public async Task A_device_notice_that_failed_is_delivered_by_the_retry_pass()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await factory.AddWebhookDestinationAsync();
         factory.Scanner.Hosts.Add(Host("192.168.1.1", "b8:27:eb:00:00:01"));
         await factory.ScanAsync();
@@ -102,7 +102,7 @@ public class LanNotificationAndMetricsTests
     public async Task Metrics_follow_the_scan_results()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         factory.Scanner.Hosts.AddRange([Host("192.168.1.1", "b8:27:eb:00:00:01"), Host("192.168.1.20", "aa:bb:cc:00:00:02")]);
         await factory.ScanAsync();
         factory.Scanner.Hosts.Add(Host("192.168.1.40", "aa:bb:cc:00:00:04"));

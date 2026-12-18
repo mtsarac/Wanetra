@@ -84,6 +84,7 @@ Common configuration variables:
 | `SpeedTest__Cloudflare__TimeoutSeconds` | `300` | Run time limit for `cloudflare`, in seconds |
 | `SpeedTest__Cloudflare__ExecutablePath` | `cfspeedtest` | Binary used by `cloudflare` |
 | `WANETRA_AUTH` | empty | `disabled` turns sign-in off, `enabled` forces it on. Empty lets the Settings page decide. See [Security](#security) |
+| `WANETRA_ALLOWED_HOSTS` | empty | Extra host names Wanetra answers to, separated by `;`. `localhost` and `127.0.0.1` are always allowed. See [Security](#security) |
 | `TZ` | `Europe/Istanbul` | Container timezone |
 
 Cleanup of old results runs at startup and then every 24 hours. A result exactly at the cutoff is kept; only older ones are deleted.
@@ -237,7 +238,8 @@ After that:
 
 - The browser gets an `HttpOnly`, `SameSite=Strict` session cookie that lasts 30 days. Passwords are stored as PBKDF2-SHA-256 hashes. Only a hash of each session token is stored.
 - Five failed sign-ins from one address in 15 minutes lock that address out for the rest of the window (`429` with `Retry-After`).
-- State-changing API calls made with the cookie must carry an `X-Wanetra-Request` header. The web UI sends it. Scripts that reuse a session cookie have to send it too.
+- State-changing `/api` requests must carry an `X-Wanetra-Request` header, whether sign-in is on or off and including `/api/auth/*` (logout included). The web UI sends it. Scripts have to send it too.
+- Wanetra answers only requests whose `Host` header is `localhost` or `127.0.0.1`, plus any names in `WANETRA_ALLOWED_HOSTS`. Reaching it through a LAN address or domain needs that variable; otherwise the request gets `400 Bad Request`.
 - `/health`, `/health/live` and `/health/ready` stay open so the Docker health check keeps working.
 - `/metrics` needs either a session or a bearer token. Generate the token under **Settings → Security**; it is shown once, and generating a new one replaces the old one. Point Prometheus at it with `authorization: { credentials: <token> }`. After upgrading from a version without authentication, Prometheus gets `401` until you add the token.
 - The cookie only carries the `Secure` flag when the request arrived over HTTPS. Behind a TLS-terminating reverse proxy, set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` so Wanetra sees the original scheme.

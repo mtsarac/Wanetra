@@ -19,7 +19,7 @@ public class ProbeApiTests
     public async Task A_fresh_install_has_the_default_targets_and_restarts_do_not_recreate_deleted_ones()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var targets = await TargetsAsync(client);
         Assert.Equal(["Gateway", "Cloudflare 1.1.1.1", "Google 8.8.8.8", "Quad9 9.9.9.9", "DNS lookup"], targets.Select(target => target.Name));
@@ -44,7 +44,7 @@ public class ProbeApiTests
     public async Task Targets_can_be_created_updated_and_deleted()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var created = await client.PostAsJsonAsync("/api/probes/targets", new ProbeTargetRequest("NAS", "tcp", "custom", "192.168.1.20", 445, null, true));
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
@@ -88,7 +88,7 @@ public class ProbeApiTests
     public async Task Invalid_targets_are_rejected(ProbeTargetRequest request)
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.PostAsJsonAsync("/api/probes/targets", request);
 
@@ -101,7 +101,7 @@ public class ProbeApiTests
     public async Task Target_names_are_unique_ignoring_case_and_the_total_is_capped()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var duplicate = await client.PostAsJsonAsync("/api/probes/targets", Icmp("gateway", "192.168.1.1"));
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
@@ -121,7 +121,7 @@ public class ProbeApiTests
     public async Task A_missing_body_is_a_bad_request()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.PostAsync("/api/probes/targets", new StringContent("null", System.Text.Encoding.UTF8, "application/json"));
 
@@ -132,7 +132,7 @@ public class ProbeApiTests
     public async Task Status_reports_the_chain_per_target_and_an_open_outage()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var before = (await client.GetFromJsonAsync<ConnectivityStatusResponse>("/api/probes/status"))!;
         Assert.Equal("unknown", before.State);
@@ -172,7 +172,7 @@ public class ProbeApiTests
     public async Task Status_treats_stale_samples_as_unknown()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await factory.CycleAsync();
 
         factory.Time.Advance(TimeSpan.FromMinutes(2));
@@ -184,7 +184,7 @@ public class ProbeApiTests
     public async Task Series_defaults_to_raw_samples_for_a_short_range()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await factory.CyclesAsync(3);
         var now = factory.Time.GetUtcNow().UtcDateTime;
         var from = Uri.EscapeDataString(now.AddMinutes(-10).ToString("O"));
@@ -200,7 +200,7 @@ public class ProbeApiTests
     public async Task Series_accepts_offset_timestamps()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await factory.CyclesAsync(2);
         var from = Uri.EscapeDataString("2026-10-18T14:59:00+03:00");
         var to = Uri.EscapeDataString("2026-10-18T15:10:00+03:00");
@@ -214,7 +214,7 @@ public class ProbeApiTests
     public async Task Series_uses_rollups_for_longer_ranges()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await factory.CyclesAsync(12);
         factory.Time.Advance(TimeSpan.FromMinutes(3));
         await factory.WithScopeAsync(async services =>
@@ -245,7 +245,7 @@ public class ProbeApiTests
     public async Task Series_rejects_bad_queries(string url)
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.GetAsync(url);
 
@@ -256,7 +256,7 @@ public class ProbeApiTests
     public async Task Outages_are_listed_newest_first_with_their_duration()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var now = factory.Time.GetUtcNow().UtcDateTime;
         await factory.WithDbAsync(async db =>
         {
@@ -279,7 +279,7 @@ public class ProbeApiTests
     public async Task Uptime_is_derived_from_the_recorded_outages_and_clipped_to_the_window()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var now = factory.Time.GetUtcNow().UtcDateTime;
         await factory.WithDbAsync(async db =>
         {
@@ -313,7 +313,7 @@ public class ProbeApiTests
     public async Task Uptime_only_covers_the_time_monitoring_has_been_running()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await factory.CycleAsync();
         factory.Time.Advance(TimeSpan.FromHours(1));
 
@@ -328,7 +328,7 @@ public class ProbeApiTests
     public async Task Uptime_rejects_an_unknown_range()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/uptime?range=1y")).StatusCode);
         var json = JsonDocument.Parse(await (await client.GetAsync("/api/uptime")).Content.ReadAsStringAsync());
@@ -339,7 +339,7 @@ public class ProbeApiTests
     public async Task Probe_settings_are_exposed_with_their_defaults()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var settings = (await client.GetFromJsonAsync<SettingsListResponse>("/api/settings"))!.Settings
             .Where(setting => setting.Group == "probes")

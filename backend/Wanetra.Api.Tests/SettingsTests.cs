@@ -20,7 +20,7 @@ public class SettingsTests(WanetraApiFactory factory) : IClassFixture<WanetraApi
     [Fact]
     public async Task Get_returns_all_settings_in_defined_order_with_defaults()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.GetAsync("/api/settings");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -46,7 +46,7 @@ public class SettingsTests(WanetraApiFactory factory) : IClassFixture<WanetraApi
     [Fact]
     public async Task Put_updates_setting_and_reflected_in_get()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var updateBody = new Dictionary<string, object?>
         {
@@ -88,7 +88,7 @@ public class SettingsTests(WanetraApiFactory factory) : IClassFixture<WanetraApi
     [Fact]
     public async Task Put_rejects_unknown_setting_with_400()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var updateBody = new Dictionary<string, object?>
         {
             ["unknown.key"] = "value",
@@ -106,7 +106,7 @@ public class SettingsTests(WanetraApiFactory factory) : IClassFixture<WanetraApi
     [Fact]
     public async Task Put_rejects_restricted_setting_with_409()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var updateBody = new Dictionary<string, object?>
         {
             ["speedtest.librespeed.executablePath"] = "/usr/bin/my-bin",
@@ -125,7 +125,7 @@ public class SettingsTests(WanetraApiFactory factory) : IClassFixture<WanetraApi
     [Fact]
     public async Task Put_is_atomic_on_failure()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         // Attempt batch with one valid and one unknown setting
         var updateBody = new Dictionary<string, object?>
@@ -147,7 +147,7 @@ public class SettingsTests(WanetraApiFactory factory) : IClassFixture<WanetraApi
     [Fact]
     public async Task Put_validates_bounds_and_types()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         // Below min (timeout min is 10)
         var lowRes = await client.PutAsJsonAsync("/api/settings", new
@@ -183,7 +183,7 @@ public class SettingsTests(WanetraApiFactory factory) : IClassFixture<WanetraApi
     [Fact]
     public async Task Put_enforces_cross_key_ookla_rules()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         // 1. Setting engine to ookla without acceptLicense true -> fails
         var setOoklaRes = await client.PutAsJsonAsync("/api/settings", new
@@ -230,7 +230,7 @@ public class SettingsTests(WanetraApiFactory factory) : IClassFixture<WanetraApi
     [Fact]
     public async Task Next_resolved_engine_actually_switches_after_PUT()
     {
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         using (var scope = factory.Services.CreateScope())
         {

@@ -28,7 +28,7 @@ public class LanApiTests
     public async Task Status_reports_counts_and_networks_and_the_last_scan()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedAsync(factory);
 
         var status = (await client.GetFromJsonAsync<LanStatusResponse>("/api/lan/status"))!;
@@ -49,7 +49,7 @@ public class LanApiTests
     public async Task Status_warns_when_only_docker_networks_are_visible()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         factory.Detector.Detection = new Wanetra.Application.Lan.NetworkDetection([], true);
 
         var status = (await client.GetFromJsonAsync<LanStatusResponse>("/api/lan/status"))!;
@@ -63,7 +63,7 @@ public class LanApiTests
     public async Task Devices_are_listed_with_a_display_name_that_prefers_the_owners_choice()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedAsync(factory);
 
         var devices = await DevicesAsync(client);
@@ -87,7 +87,7 @@ public class LanApiTests
     public async Task Marking_a_device_known_or_all_known_clears_the_unknown_count()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedAsync(factory);
         factory.Scanner.Hosts.Add(Host("192.168.1.41", "aa:bb:cc:00:00:05"));
         await factory.ScanAsync();
@@ -106,7 +106,7 @@ public class LanApiTests
     public async Task A_very_long_name_is_rejected()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedAsync(factory);
         var id = (await DevicesAsync(client))[0].Id;
 
@@ -119,7 +119,7 @@ public class LanApiTests
     public async Task Device_history_lists_newest_first_and_forgetting_a_device_removes_it()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedAsync(factory);
         factory.Scanner.Hosts.RemoveAll(host => host.Mac == "aa:bb:cc:00:00:04");
         await factory.ScansAsync(3);
@@ -141,7 +141,7 @@ public class LanApiTests
     public async Task Update_needs_a_body_and_an_existing_device()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.PutAsJsonAsync("/api/devices/99", new { known = true })).StatusCode);
         var empty = await client.PutAsync("/api/devices/99", new StringContent("null", System.Text.Encoding.UTF8, "application/json"));
@@ -152,7 +152,7 @@ public class LanApiTests
     public async Task A_scan_can_be_started_by_hand_but_not_twice_and_not_when_scanning_is_off()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var gate = new TaskCompletionSource();
         factory.Scanner.Hosts.Add(Host("192.168.1.1", "b8:27:eb:00:00:01"));
 
@@ -169,7 +169,7 @@ public class LanApiTests
         gate.SetResult();
 
         await using var disabled = new DisabledLanFactory();
-        var off = await disabled.CreateClient().PostAsync("/api/lan/scan", null);
+        var off = await disabled.CreateApiClient().PostAsync("/api/lan/scan", null);
         Assert.Equal(HttpStatusCode.Conflict, off.StatusCode);
         Assert.Equal("lan_disabled", (await off.Content.ReadFromJsonAsync<ApiError>())!.Code);
     }
@@ -178,7 +178,7 @@ public class LanApiTests
     public async Task A_device_target_can_be_paused_but_not_edited_or_deleted_from_the_probe_list()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedAsync(factory);
         var laptop = (await DevicesAsync(client)).Single(device => device.Mac == "aa:bb:cc:00:00:02");
         await client.PutAsJsonAsync($"/api/devices/{laptop.Id}", new { watch = true });
@@ -203,7 +203,7 @@ public class LanApiTests
     public async Task Watching_is_skipped_quietly_when_the_probe_list_is_full()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedAsync(factory);
         for (var i = 0; i < ProbeTargetService.MaxTargets - 5; i++)
         {

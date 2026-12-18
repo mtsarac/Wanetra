@@ -24,7 +24,7 @@ public class DegradationEventApiTests
             await db.SaveChangesAsync();
         }
 
-        using var client = factory.CreateClient();
+        using var client = factory.CreateApiClient();
         var events = await client.GetFromJsonAsync<DegradationEventResponse[]>("/api/alerts/events?count=1");
 
         var recent = Assert.Single(events!);
@@ -39,7 +39,7 @@ public class DegradationEventApiTests
     public async Task Event_history_rejects_out_of_range_count(int count)
     {
         await using var factory = new WanetraApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateApiClient();
 
         var response = await client.GetAsync($"/api/alerts/events?count={count}");
 

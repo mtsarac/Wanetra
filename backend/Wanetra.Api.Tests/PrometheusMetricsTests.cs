@@ -9,7 +9,7 @@ public class PrometheusMetricsTests(WanetraApiFactory factory) : IClassFixture<W
     [Fact]
     public async Task Metrics_endpoint_exposes_stable_speed_test_metric_names()
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateApiClient();
         var response = await client.GetAsync("/metrics");
         var body = await response.Content.ReadAsStringAsync();
 

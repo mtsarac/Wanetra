@@ -26,7 +26,7 @@ public class LanScanServiceTests
     public async Task The_first_scan_learns_the_network_without_raising_alerts()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await factory.AddWebhookDestinationAsync();
 
         await SeedBaselineAsync(factory);
@@ -57,7 +57,7 @@ public class LanScanServiceTests
     public async Task A_new_device_after_the_baseline_is_unknown_and_raises_one_alert()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await factory.AddWebhookDestinationAsync();
         await SeedBaselineAsync(factory);
 
@@ -86,7 +86,7 @@ public class LanScanServiceTests
     public async Task New_device_alerts_can_be_turned_off()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await factory.AddWebhookDestinationAsync();
         await SeedBaselineAsync(factory);
         var put = await client.PutAsJsonAsync("/api/settings", new { values = new Dictionary<string, object?> { ["lan.alertOnNewDevice"] = false } });
@@ -105,7 +105,7 @@ public class LanScanServiceTests
     public async Task A_changed_address_is_recorded_and_names_are_kept_when_a_scan_cannot_find_them()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await SeedBaselineAsync(factory);
 
         factory.Scanner.Hosts.Clear();
@@ -124,7 +124,7 @@ public class LanScanServiceTests
     public async Task A_device_goes_offline_only_after_enough_missed_scans_and_comes_back()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await SeedBaselineAsync(factory);
         factory.Scanner.Hosts.RemoveAll(host => host.Mac == Laptop);
 
@@ -148,7 +148,7 @@ public class LanScanServiceTests
     public async Task A_device_that_flickers_never_goes_offline()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await SeedBaselineAsync(factory);
         var laptop = factory.Scanner.Hosts.Single(host => host.Mac == Laptop);
 
@@ -168,7 +168,7 @@ public class LanScanServiceTests
     public async Task A_watched_device_alerts_when_it_goes_offline_and_again_when_it_returns()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await factory.AddWebhookDestinationAsync();
         await SeedBaselineAsync(factory);
         var laptopId = (await factory.DevicesAsync()).Single(device => device.Mac == Laptop).Id;
@@ -197,7 +197,7 @@ public class LanScanServiceTests
     public async Task A_failed_or_empty_scan_leaves_every_device_as_it_was()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await SeedBaselineAsync(factory);
 
         factory.Scanner.Hosts.Clear();
@@ -226,7 +226,7 @@ public class LanScanServiceTests
     public async Task Duplicate_answers_for_one_device_are_merged()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         factory.Scanner.Hosts.AddRange([Host("192.168.1.20", Laptop), Host("192.168.1.21", Laptop)]);
 
         await factory.ScanAsync();
@@ -238,7 +238,7 @@ public class LanScanServiceTests
     public async Task Without_a_usable_network_the_run_says_what_to_do()
     {
         await using var factory = new LanApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         factory.Detector.Detection = new Wanetra.Application.Lan.NetworkDetection([], true);
 
         var outcome = await factory.ScanAsync();
@@ -252,7 +252,7 @@ public class LanScanServiceTests
     public async Task A_configured_network_replaces_detection_and_is_validated()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         factory.Scanner.Hosts.Add(Host("10.0.5.4", Laptop));
 
         var invalid = await client.PutAsJsonAsync("/api/settings", new { values = new Dictionary<string, object?> { ["lan.cidr"] = "8.8.8.0/24" } });
@@ -275,7 +275,7 @@ public class LanScanServiceTests
     public async Task Watching_a_device_adds_a_ping_target_that_follows_its_address()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedBaselineAsync(factory);
         var laptopId = (await factory.DevicesAsync()).Single(device => device.Mac == Laptop).Id;
 

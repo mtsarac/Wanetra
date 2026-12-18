@@ -8,7 +8,7 @@ public class OpenApiEndpointTests(WanetraApiFactory factory) : IClassFixture<Wan
     [Fact]
     public async Task OpenApi_document_describes_the_API()
     {
-        var response = await factory.CreateClient().GetAsync("/openapi/v1.json");
+        var response = await factory.CreateApiClient().GetAsync("/openapi/v1.json");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

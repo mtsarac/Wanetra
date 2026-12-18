@@ -17,7 +17,7 @@ public class OutageDetectionTests
     public async Task Default_targets_are_probed_each_cycle_including_the_detected_gateway()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
 
         var result = await factory.CycleAsync();
 
@@ -33,7 +33,7 @@ public class OutageDetectionTests
     public async Task A_gateway_target_is_skipped_when_no_default_route_exists()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         factory.GatewayDetector.Address = null;
 
         var result = await factory.CycleAsync();
@@ -46,7 +46,7 @@ public class OutageDetectionTests
     public async Task Consecutive_internet_failures_open_one_outage_started_at_the_first_failure_and_notify()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await factory.AddWebhookDestinationAsync();
         factory.Executor.Failing(IsInternet);
 
@@ -77,7 +77,7 @@ public class OutageDetectionTests
     public async Task Flapping_below_the_threshold_never_opens_an_outage()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
 
         for (var round = 0; round < 4; round++)
         {
@@ -94,7 +94,7 @@ public class OutageDetectionTests
     public async Task Recovery_needs_consecutive_healthy_cycles_and_ends_at_the_first_healthy_one()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await factory.AddWebhookDestinationAsync();
         factory.Executor.Failing(IsInternet);
         await factory.CyclesAsync(3);
@@ -123,7 +123,7 @@ public class OutageDetectionTests
     public async Task Everything_down_including_the_gateway_is_a_local_network_outage()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         factory.Executor.EverythingDownExcept();
 
         await factory.CyclesAsync(3);
@@ -135,7 +135,7 @@ public class OutageDetectionTests
     public async Task Failing_lookups_alone_open_a_dns_outage()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         factory.Executor.Failing(request => request.Kind == ProbeKind.Dns);
 
         await factory.CyclesAsync(3);
@@ -148,7 +148,7 @@ public class OutageDetectionTests
     public async Task The_scope_follows_the_connection_while_an_outage_stays_open()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         factory.Executor.Failing(IsInternet);
         await factory.CyclesAsync(3);
         Assert.Equal(OutageScope.Wan, (await factory.LatestOutageAsync())!.Scope);
@@ -163,7 +163,7 @@ public class OutageDetectionTests
     public async Task Failures_during_a_speed_test_are_recorded_but_do_not_count_towards_an_outage()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         var coordinator = factory.Services.GetRequiredService<SpeedTestCoordinator>();
         var running = coordinator.TryStart(SpeedTestTrigger.Manual);
         Assert.NotNull(running);
@@ -188,7 +188,7 @@ public class OutageDetectionTests
     public async Task An_unsent_outage_notice_is_delivered_by_the_retry_pass_once_the_provider_works()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await factory.AddWebhookDestinationAsync();
         factory.Provider.Failing = true;
         factory.Executor.Failing(IsInternet);
@@ -214,7 +214,7 @@ public class OutageDetectionTests
     public async Task An_outage_left_open_by_a_restart_is_closed_as_interrupted_at_the_last_observation()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         factory.Executor.Failing(IsInternet);
         await factory.CyclesAsync(4);
         var lastObserved = (await factory.LatestOutageAsync())!.LastObservedAt;
@@ -236,7 +236,7 @@ public class OutageDetectionTests
     public async Task Turning_monitoring_off_closes_an_open_outage()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         factory.Executor.Failing(IsInternet);
         await factory.CyclesAsync(3);
 
@@ -253,7 +253,7 @@ public class OutageDetectionTests
     public async Task Disabled_targets_are_not_probed()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateClient();
+        _ = factory.CreateApiClient();
         await factory.WithScopeAsync(async services =>
         {
             var repository = services.GetRequiredService<IProbeRepository>();
