@@ -14,6 +14,7 @@ using Wanetra.Application;
 using Wanetra.Infrastructure;
 using Wanetra.Domain;
 using Wanetra.Infrastructure.Persistence;
+using Wanetra.Api.Logging;
 
 const string allowedHostsKey = "AllowedHosts";
 const string allowedHostsEnvironmentVariable = "WANETRA_ALLOWED_HOSTS";
@@ -37,6 +38,7 @@ static string StripPort(string host)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+LoggingSetup.Configure(builder.Logging, builder.Configuration);
 var extraAllowedHosts = builder.Configuration[allowedHostsEnvironmentVariable]
     ?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     .Select(StripPort)

@@ -10,6 +10,7 @@ services:
       WANETRA_DATA_PATH: ${WANETRA_DATA_PATH:-/data}
       WANETRA_AUTH: ${WANETRA_AUTH:-}
       WANETRA_ALLOWED_HOSTS: ${WANETRA_ALLOWED_HOSTS:-}
+      WANETRA_LOG_FORMAT: ${WANETRA_LOG_FORMAT:-}
       DataRetention__Days: ${DataRetention__Days:-}
       Probes__Enabled: ${Probes__Enabled:-}
       Probes__IntervalSeconds: ${Probes__IntervalSeconds:-}

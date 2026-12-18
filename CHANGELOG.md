@@ -8,6 +8,7 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 
 - Release images are signed with keyless cosign through GitHub OIDC, and the README shows how to verify a tag.
 - Automatic database backup before migrations: at startup, when there are pending migrations, Wanetra writes a `VACUUM INTO` copy to `/data/backups` and keeps the five most recent ones. The SQLite database now runs in WAL mode.
+- Optional JSON console logging with `WANETRA_LOG_FORMAT=json`; the request id is part of the request log scope.
 
 ### Changed
 
@@ -19,6 +20,7 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 ### Fixed
 
 - Database upgrade removes notification deliveries that do not name exactly one target, since they violate the one-target rule, and logs their count and IDs at warning level. This migration keeps the NotificationDeliveries AUTOINCREMENT high-water mark, and the latest probe rollup buckets are read with one grouped query instead of one query per target.
+- Notification deliveries log only the provider name, status code and duration. The HTTP client request logs that printed the configured ntfy and webhook URLs, which can carry a secret in the path, are suppressed for those clients.
 
 ## [0.4.3] - 2026-11-05
 

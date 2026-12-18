@@ -103,11 +103,16 @@ Common configuration variables:
 | `SpeedTest__Cloudflare__ExecutablePath` | `cfspeedtest` | Binary used by `cloudflare` |
 | `WANETRA_AUTH` | empty | `disabled` turns sign-in off, `enabled` forces it on. Empty lets the Settings page decide. See [Security](#security) |
 | `WANETRA_ALLOWED_HOSTS` | empty | Extra host names Wanetra answers to, separated by `;` and without ports. `localhost` and `127.0.0.1` are always allowed. See [Security](#security) |
+| `WANETRA_LOG_FORMAT` | empty | `json` writes one JSON object per console log line and includes the request id in a scope. Empty keeps plain text. See [Logs](#logs) |
 | `TZ` | `Europe/Istanbul` | Container timezone |
 
 Cleanup of old results runs at startup and then every 24 hours. A result exactly at the cutoff is kept; only older ones are deleted.
 
 Every engine setting can also be configured via its environment variable (replacing `.` with `__` and using configuration keys). Any non-empty value locks that setting in the UI.
+
+### Logs
+
+Console logs are plain text by default. Set `WANETRA_LOG_FORMAT=json` to get one JSON object per line instead, for log collectors such as Loki or the Docker json-file driver. Each HTTP request gets an id, returned in the `X-Request-Id` response header and carried by the ASP.NET Core request log scope as `RequestId`, so every line logged while handling it can be tied back to the request (find it under `Scopes` in the JSON output). Any other non-empty value stops startup with an error, and a whitespace-only value counts as unset. Log levels still come from the standard `Logging__LogLevel__*` configuration. The one-time setup code is logged on purpose, because that is how the first account is claimed; JSON collectors receive it once, in the startup warning.
 
 ## Speed-test engines
 

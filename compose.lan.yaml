@@ -21,6 +21,7 @@ services:
       WANETRA_DATA_PATH: ${WANETRA_DATA_PATH:-/data}
       WANETRA_AUTH: ${WANETRA_AUTH:-}
       WANETRA_ALLOWED_HOSTS: ${WANETRA_ALLOWED_HOSTS:-}
+      WANETRA_LOG_FORMAT: ${WANETRA_LOG_FORMAT:-}
       Lan__Enabled: ${Lan__Enabled:-true}
       Lan__Cidr: ${Lan__Cidr:-}
       Lan__ScanIntervalMinutes: ${Lan__ScanIntervalMinutes:-}
