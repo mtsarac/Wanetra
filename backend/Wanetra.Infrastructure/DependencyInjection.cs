@@ -41,8 +41,8 @@ public static class DependencyInjection
         services.AddScoped<IProbeRepository, ProbeRepository>();
         services.AddScoped<IOutageRepository, OutageRepository>();
         services.AddScoped<IDeviceRepository, DeviceRepository>();
-        services.AddHttpClient<NtfyNotificationProvider>();
-        services.AddHttpClient<WebhookNotificationProvider>();
+        services.AddHttpClient<NtfyNotificationProvider>().RemoveAllLoggers();
+        services.AddHttpClient<WebhookNotificationProvider>().RemoveAllLoggers();
         services.AddScoped<INotificationProvider>(provider => provider.GetRequiredService<NtfyNotificationProvider>());
         services.AddScoped<INotificationProvider>(provider => provider.GetRequiredService<WebhookNotificationProvider>());
 
