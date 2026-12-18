@@ -16,6 +16,14 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
     public string Protect(string provider, string configurationJson) =>
         Transform(provider, configurationJson, secretProtector.Protect);
 
+    public string ProtectKeepingProtectedValues(string provider, string configurationJson) =>
+        Transform(provider, configurationJson, ProtectValue);
+
+    private string ProtectValue(string text) =>
+        text.StartsWith(NotificationSecretFormat.ProtectedPrefix, StringComparison.Ordinal)
+            ? text
+            : secretProtector.Protect(text);
+
     public string Unprotect(string provider, string configurationJson) =>
         Transform(provider, configurationJson, secretProtector.Unprotect);
 

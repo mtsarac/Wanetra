@@ -3862,7 +3862,8 @@
           "method",
           "hasUrl",
           "hasHeaders",
-          "hasCredentials"
+          "hasCredentials",
+          "secretsUnreadable"
         ],
         "type": "object",
         "properties": {
@@ -3920,6 +3921,9 @@
             "type": "boolean"
           },
           "hasCredentials": {
+            "type": "boolean"
+          },
+          "secretsUnreadable": {
             "type": "boolean"
           }
         }

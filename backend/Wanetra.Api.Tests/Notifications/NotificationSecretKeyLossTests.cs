@@ -1,3 +1,4 @@
+using Wanetra.Infrastructure.Notifications;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
@@ -63,6 +64,68 @@ public class NotificationSecretKeyLossTests
     }
 
     [Fact]
+    public async Task Saving_an_unrelated_setting_with_a_replaced_key_ring_keeps_stored_ciphertext()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var originalKeys = Path.Combine(dataPath, "keys-original");
+        var replacedKeys = Path.Combine(dataPath, "keys-replaced");
+        try
+        {
+            string ciphertext;
+            using (var provider = BuildProvider(databasePath, originalKeys))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                db.NotificationConfigurations.Add(NewConfiguration(
+                    """{"serverUrl":"https://ntfy.sh","topic":"t","password":"private-password"}"""));
+                await db.SaveChangesAsync();
+
+                await provider.MigrateNotificationSecretsAsync();
+
+                ciphertext = (await db.NotificationConfigurations.AsNoTracking().SingleAsync()).ConfigurationJson;
+                Assert.DoesNotContain("private-password", ciphertext);
+            }
+
+            using (var provider = BuildProvider(databasePath, replacedKeys))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var service = scope.ServiceProvider.GetRequiredService<NotificationConfigurationService>();
+                var stored = Assert.Single(await service.ListAsync(CancellationToken.None));
+                Assert.True(stored.SecretsUnreadable);
+                await service.SaveAsync(
+                [
+                    (stored.Provider, stored.Enabled, stored.ConfigurationJson),
+                    ("webhook", true, """{"url":"https://example.com/hook","headers":{"X-Token":"hook-secret"}}""")
+                ], CancellationToken.None);
+
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                var row = await db.NotificationConfigurations.AsNoTracking()
+                    .SingleAsync(configuration => configuration.Provider == "ntfy");
+                Assert.Equal(ciphertext, row.ConfigurationJson);
+            }
+
+            using (var provider = BuildProvider(databasePath, originalKeys))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var restored = (await scope.ServiceProvider
+                    .GetRequiredService<INotificationConfigurationRepository>()
+                    .ListAsync(CancellationToken.None))
+                    .Single(configuration => configuration.Provider == "ntfy");
+                using var document = JsonDocument.Parse(restored.ConfigurationJson);
+                Assert.Equal("private-password", document.RootElement.GetProperty("password").GetString());
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Migration_with_a_replaced_key_ring_keeps_the_old_ciphertext_decryptable()
     {
         var dataPath = NewTempPath();
@@ -93,10 +156,10 @@ public class NotificationSecretKeyLossTests
                 using var document = JsonDocument.Parse(stored.ConfigurationJson);
                 var rewrappedToken = document.RootElement.GetProperty("token").GetString();
                 Assert.NotEqual(tokenCiphertext, rewrappedToken);
-                Assert.NotEqual("plain-password", document.RootElement.GetProperty("password").GetString());
                 Assert.Equal(
                     tokenCiphertext,
                     scope.ServiceProvider.GetRequiredService<ISecretProtector>().Unprotect(rewrappedToken!));
+                Assert.NotEqual("plain-password", document.RootElement.GetProperty("password").GetString());
                 Assert.True(stored.SecretsEncrypted);
             }
 
@@ -177,6 +240,12 @@ public class NotificationSecretKeyLossTests
             .SetApplicationName("Wanetra.Tests");
         services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
         services.AddSingleton<NotificationSecretProtector>();
+        services.AddSingleton(TimeProvider.System);
+        services.AddHttpClient<NtfyNotificationProvider>();
+        services.AddHttpClient<WebhookNotificationProvider>();
+        services.AddScoped<INotificationProvider>(provider => provider.GetRequiredService<NtfyNotificationProvider>());
+        services.AddScoped<INotificationProvider>(provider => provider.GetRequiredService<WebhookNotificationProvider>());
+        services.AddScoped<NotificationConfigurationService>();
         return services.BuildServiceProvider();
     }
 

@@ -53,7 +53,9 @@ internal sealed class NotificationConfigurationRepository(
         dbContext.NotificationConfigurations.RemoveRange(stored.Where(configuration => !retainedIds.Contains(configuration.Id)));
         foreach (var configuration in configurations)
         {
-            var protectedJson = secretProtector.Protect(configuration.Provider, configuration.ConfigurationJson);
+            var protectedJson = configuration.SecretsUnreadable
+                ? secretProtector.ProtectKeepingProtectedValues(configuration.Provider, configuration.ConfigurationJson)
+                : secretProtector.Protect(configuration.Provider, configuration.ConfigurationJson);
             if (configuration.Id == 0)
             {
                 var entity = new NotificationConfiguration

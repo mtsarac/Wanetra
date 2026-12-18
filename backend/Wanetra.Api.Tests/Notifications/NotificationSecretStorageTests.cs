@@ -111,7 +111,7 @@ public class NotificationSecretStorageTests
             var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
             var stored = await db.NotificationConfigurations.AsNoTracking().SingleAsync();
             Assert.True(stored.SecretsEncrypted);
-            Assert.DoesNotContain(ciphertext, stored.ConfigurationJson);
+            Assert.Contains(ciphertext, stored.ConfigurationJson);
         }
         var stillUnreadable = await client.GetFromJsonAsync<NotificationConfigurationListResponse>("/api/notifications");
         Assert.True(Assert.Single(stillUnreadable!.Configurations).SecretsUnreadable);
