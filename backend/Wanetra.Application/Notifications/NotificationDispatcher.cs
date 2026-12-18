@@ -235,9 +235,6 @@ public sealed class NotificationDispatcher(
 
         if (configuration.SecretsUnreadable)
         {
-            Skip(delivery, "notification secrets unreadable");
-            UpdateSentFlags(notifiable);
-            await alertRepository.SaveChangesAsync(cancellationToken);
             return;
         }
 

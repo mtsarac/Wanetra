@@ -31,6 +31,7 @@ public sealed class NotificationConfigurationService(
                 continue;
             }
             string json;
+            IReadOnlyList<string> retainedSecretPaths;
             if (string.IsNullOrWhiteSpace(configuration.ConfigurationJson))
             {
                 if (existing is null)
@@ -39,12 +40,16 @@ public sealed class NotificationConfigurationService(
                 }
 
                 json = existing.ConfigurationJson;
+                retainedSecretPaths = RetainedSecretPaths(configuration.Provider, existing, null);
             }
             else
             {
                 json = existing is null
                     ? configuration.ConfigurationJson
                     : MergeBlankFields(existing.ConfigurationJson, configuration.ConfigurationJson);
+                retainedSecretPaths = existing is null
+                    ? []
+                    : RetainedSecretPaths(configuration.Provider, existing, configuration.ConfigurationJson);
             }
 
             NotificationConfigurationJson.EnsureUnambiguous(json);
@@ -55,15 +60,14 @@ public sealed class NotificationConfigurationService(
                 Provider = configuration.Provider,
                 Enabled = configuration.Enabled,
                 ConfigurationJson = json,
-                SecretsUnreadable = existing?.SecretsUnreadable == true
-                    && secretProtector.HasProtectedValue(configuration.Provider, json),
+                RetainedSecretPaths = retainedSecretPaths,
                 CreatedAt = existing?.CreatedAt ?? now,
                 UpdatedAt = now,
             });
         }
 
         await repository.SaveAsync(prepared, cancellationToken);
-        return prepared;
+        return await repository.ListAsync(cancellationToken);
     }
 
     public void Validate(string provider, string configurationJson)
@@ -102,6 +106,12 @@ public sealed class NotificationConfigurationService(
         return FindProvider(provider)?.IsUnconfigured(configuration) ?? false;
     }
 
+    private IReadOnlyList<string> RetainedSecretPaths(
+        string provider,
+        NotificationConfiguration existing,
+        string? updateConfigurationJson) =>
+        secretProtector.RetainedSecretPaths(provider, existing.ConfigurationJson, updateConfigurationJson);
+
     private static string MergeBlankFields(string storedJson, string updateJson)
     {
         JsonNode? storedNode;
@@ -121,14 +131,23 @@ public sealed class NotificationConfigurationService(
             return updateJson;
         }
 
+        var merged = new JsonObject();
         foreach (var (key, storedValue) in stored)
         {
-            if (!update.TryGetPropertyValue(key, out var updatedValue) || NotificationJson.IsBlank(updatedValue))
+            merged[key] = update.TryGetPropertyValue(key, out var updatedValue)
+                && !NotificationJson.IsBlank(updatedValue)
+                ? updatedValue?.DeepClone()
+                : storedValue?.DeepClone();
+        }
+
+        foreach (var (key, updatedValue) in update)
+        {
+            if (!stored.TryGetPropertyValue(key, out _))
             {
-                update[key] = storedValue?.DeepClone();
+                merged[key] = updatedValue?.DeepClone();
             }
         }
 
-        return update.ToJsonString();
+        return merged.ToJsonString();
     }
 }

@@ -51,7 +51,7 @@ public class NotificationDispatcherTests
     }
 
     [Fact]
-    public async Task Unreadable_secrets_block_delivery()
+    public async Task Unreadable_secrets_leave_delivery_pending_until_secrets_are_readable_again()
     {
         await using var factory = new WanetraApiFactory();
         var eventId = await SeedEventAsync(factory);
@@ -61,12 +61,28 @@ public class NotificationDispatcherTests
             """{"url":"https://example.com/hook","headers":{"X-Token":"enc:v1:not-a-valid-payload"}}""",
             secretsEncrypted: true);
 
-        var provider = await DispatchAsync(factory, NotificationTrigger.Opened, eventId);
+        var blocked = await DispatchAsync(factory, NotificationTrigger.Opened, eventId);
 
-        Assert.Empty(provider.Attempts);
+        Assert.Empty(blocked.Attempts);
         var delivery = Assert.Single(await DeliveriesAsync(factory));
-        Assert.Equal(NotificationDeliveryStatus.Skipped, delivery.Status);
-        Assert.Equal("notification secrets unreadable", delivery.LastErrorSummary);
+        Assert.Equal(NotificationDeliveryStatus.Pending, delivery.Status);
+        Assert.Null(delivery.LastErrorSummary);
+        Assert.Equal(0, delivery.AttemptCount);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Infrastructure.Persistence.WanetraDbContext>();
+            var configuration = await db.NotificationConfigurations.SingleAsync();
+            configuration.ConfigurationJson = """{"url":"https://example.com/hook","headers":{"X-Token":"secret"}}""";
+            await db.SaveChangesAsync();
+        }
+
+        var retried = await DispatchPendingAsync(factory);
+
+        Assert.Single(retried.Sent);
+        delivery = Assert.Single(await DeliveriesAsync(factory));
+        Assert.Equal(NotificationDeliveryStatus.Delivered, delivery.Status);
+        Assert.True(await FlagAsync(factory, e => e.NotificationSent));
     }
 
     [Fact]
