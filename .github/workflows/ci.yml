@@ -54,9 +54,61 @@ jobs:
           dockerfile: Dockerfile
           failure-threshold: warning
 
+  image:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: wanetra:ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Build image
+        run: docker build --tag "$IMAGE" .
+      - name: Smoke test image
+        run: |
+          set -euo pipefail
+          base_url=http://127.0.0.1:8080
+          ready_attempts=60
+          ready_interval_seconds=2
+          docker run --detach --name wanetra-smoke --publish 8080:8080 "$IMAGE"
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then docker logs wanetra-smoke; fi
+            docker rm --force wanetra-smoke
+            return "$status"
+          }
+          trap cleanup EXIT
+          for _ in $(seq 1 "$ready_attempts"); do
+            curl --fail --silent "$base_url/health/ready" && break
+            sleep "$ready_interval_seconds"
+          done
+          curl --fail --silent --show-error "$base_url/health/ready"
+          curl --fail --silent --show-error "$base_url/api/auth/status" \
+            | jq --exit-status '.authEnabled and .setupRequired and (.authenticated | not)'
+          docker exec wanetra-smoke sh -c 'command -v ping'
+      - name: Scan image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Generate SBOM
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          format: cyclonedx
+          output: sbom.cdx.json
+          exit-code: '0'
+      - name: Upload SBOM
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: image-sbom
+          path: sbom.cdx.json
+          if-no-files-found: error
+
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, frontend, dockerfile]
+    needs: [backend, frontend, dockerfile, image]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
