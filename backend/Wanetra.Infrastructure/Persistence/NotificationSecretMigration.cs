@@ -22,19 +22,30 @@ public static class NotificationSecretMigration
         var changed = false;
         foreach (var configuration in configurations)
         {
-            var protectedJson = secretProtector.Protect(configuration.Provider, configuration.ConfigurationJson);
-            if (protectedJson == configuration.ConfigurationJson)
+            if (configuration.SecretsEncrypted)
+            {
+                continue;
+            }
+
+            var json = NotificationConfigurationJson.DeduplicateExact(configuration.ConfigurationJson);
+            var protectedJson = secretProtector.Protect(configuration.Provider, json);
+            if (protectedJson == json)
             {
                 continue;
             }
 
             configuration.ConfigurationJson = protectedJson;
+            configuration.SecretsEncrypted = true;
             changed = true;
         }
 
-        if (changed)
+        if (!changed)
         {
-            await dbContext.SaveChangesAsync(cancellationToken);
+            return;
         }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await dbContext.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);", cancellationToken);
+        await dbContext.Database.ExecuteSqlRawAsync("VACUUM;", cancellationToken);
     }
 }

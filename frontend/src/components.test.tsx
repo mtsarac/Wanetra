@@ -130,12 +130,12 @@ describe('notification settings', () => {
       {
         id: 1, provider: 'ntfy', enabled: true, hasConfiguration: true, updatedAt: '',
         serverUrl: 'https://ntfy.sh', topic: 'wanetra', priority: 'default', tags: null,
-        method: null, hasUrl: false, hasHeaders: false, hasCredentials: true,
+        method: null, hasUrl: false, hasHeaders: false, hasCredentials: true, secretsUnreadable: false,
       },
       {
         id: 2, provider: 'webhook', enabled: false, hasConfiguration: false, updatedAt: '',
         serverUrl: null, topic: null, priority: null, tags: null, method: null,
-        hasUrl: false, hasHeaders: false, hasCredentials: false,
+        hasUrl: false, hasHeaders: false, hasCredentials: false, secretsUnreadable: false,
       },
     ] })
     const save = vi.spyOn(api, 'saveNotifications').mockResolvedValue({ configurations: [] })
@@ -160,7 +160,7 @@ describe('notification settings', () => {
       {
         id: 4, provider: 'webhook', enabled: true, hasConfiguration: true, updatedAt: '',
         serverUrl: null, topic: null, priority: null, tags: null, method: 'PUT',
-        hasUrl: true, hasHeaders: true, hasCredentials: false,
+        hasUrl: true, hasHeaders: true, hasCredentials: false, secretsUnreadable: false,
       },
     ] })
     const test = vi.spyOn(api, 'testNotification').mockResolvedValue(undefined)
@@ -171,6 +171,19 @@ describe('notification settings', () => {
 
     await waitFor(() => expect(test).toHaveBeenCalledWith({ id: 4 }))
     expect((await screen.findByRole('status')).textContent).toContain('Test notification sent.')
+  })
+
+  it('warns that stored secrets are unreadable and must be entered again', async () => {
+    vi.spyOn(api, 'getNotifications').mockResolvedValue({ configurations: [
+      {
+        id: 7, provider: 'ntfy', enabled: true, hasConfiguration: true, updatedAt: '',
+        serverUrl: 'https://ntfy.sh', topic: 'wanetra', priority: 'default', tags: null,
+        method: null, hasUrl: false, hasHeaders: false, hasCredentials: true, secretsUnreadable: true,
+      },
+    ] })
+    renderWithClient(<NotificationsPanel />)
+
+    expect((await screen.findByRole('alert')).textContent).toContain('re-enter')
   })
 })
 

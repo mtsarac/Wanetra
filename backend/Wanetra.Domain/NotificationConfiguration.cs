@@ -10,6 +10,8 @@ public class NotificationConfiguration
 
     public bool SecretsUnreadable { get; set; }
 
+    public bool SecretsEncrypted { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

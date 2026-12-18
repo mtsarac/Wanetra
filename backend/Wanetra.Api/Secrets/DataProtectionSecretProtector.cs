@@ -14,7 +14,7 @@ public sealed class DataProtectionSecretProtector : ISecretProtector
         protector = provider.CreateProtector(Purpose);
     }
 
-    public bool IsProtected(string value) =>
+    private static bool IsProtected(string value) =>
         value.StartsWith(NotificationSecretFormat.ProtectedPrefix, StringComparison.Ordinal);
 
     public string Protect(string plaintext) =>

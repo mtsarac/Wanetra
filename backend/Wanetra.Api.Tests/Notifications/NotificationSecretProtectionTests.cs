@@ -10,7 +10,7 @@ public class NotificationSecretProtectionTests
 
     private sealed class MarkerProtector : ISecretProtector
     {
-        public bool IsProtected(string value) => value.StartsWith(Marker, StringComparison.Ordinal);
+        private static bool IsProtected(string value) => value.StartsWith(Marker, StringComparison.Ordinal);
 
         public string Protect(string plaintext) => Marker + Convert.ToBase64String(Encoding.UTF8.GetBytes(plaintext));
 
@@ -61,12 +61,17 @@ public class NotificationSecretProtectionTests
     }
 
     [Fact]
-    public void Protect_never_rewraps_a_value_that_looks_protected()
+    public void Protect_encrypts_a_value_that_already_looks_protected()
     {
         var protector = CreateProtector();
-        const string json = """{"password":"enc:not-valid"}""";
 
-        Assert.Equal(json, protector.Protect("ntfy", json));
+        var protectedJson = protector.Protect("ntfy", """{"password":"enc:not-valid"}""");
+
+        var root = Parse(protectedJson);
+        Assert.StartsWith(Marker, root.GetProperty("password").GetString());
+        Assert.DoesNotContain("enc:not-valid", protectedJson);
+        var roundTripped = Parse(protector.Unprotect("ntfy", protectedJson));
+        Assert.Equal("enc:not-valid", roundTripped.GetProperty("password").GetString());
     }
 
     [Fact]
@@ -90,14 +95,14 @@ public class NotificationSecretProtectionTests
     }
 
     [Fact]
-    public void Protect_is_idempotent()
+    public void Unprotect_strips_repeated_layers_from_repeated_protection()
     {
         var protector = CreateProtector();
-        var once = protector.Protect("ntfy", """{"serverUrl":"https://ntfy.sh","topic":"t","password":"secret"}""");
+        const string json = """{"serverUrl":"https://ntfy.sh","topic":"t","password":"secret"}""";
 
-        var twice = protector.Protect("ntfy", once);
+        var twice = protector.Protect("ntfy", protector.Protect("ntfy", json));
 
-        Assert.Equal(once, twice);
+        Assert.Equal(json, protector.Unprotect("ntfy", protector.Unprotect("ntfy", twice)));
     }
 
     [Fact]
@@ -183,5 +188,35 @@ public class NotificationSecretProtectionTests
         Assert.Equal("first", roundTripped.GetProperty("X-Token").GetString());
         Assert.Equal("second", roundTripped.GetProperty("x-token").GetString());
         Assert.Equal("third", roundTripped.GetProperty("Authorization").GetString());
+    }
+
+    [Fact]
+    public void Protect_encrypts_every_case_insensitive_headers_object()
+    {
+        var protector = CreateProtector();
+
+        var protectedJson = protector.Protect(
+            "webhook",
+            """{"url":"https://example.com/hook","headers":{"Authorization":"first-secret"},"Headers":{"X-Token":"second-secret"}}""");
+
+        var root = Parse(protectedJson);
+        Assert.StartsWith(Marker, root.GetProperty("headers").GetProperty("Authorization").GetString());
+        Assert.StartsWith(Marker, root.GetProperty("Headers").GetProperty("X-Token").GetString());
+        Assert.DoesNotContain("first-secret", protectedJson);
+        Assert.DoesNotContain("second-secret", protectedJson);
+        var roundTripped = Parse(protector.Unprotect("webhook", protectedJson));
+        Assert.Equal("first-secret", roundTripped.GetProperty("headers").GetProperty("Authorization").GetString());
+        Assert.Equal("second-secret", roundTripped.GetProperty("Headers").GetProperty("X-Token").GetString());
+    }
+
+    [Fact]
+    public void HasProtectedValue_flags_ciphertext_residue_only_in_secret_fields()
+    {
+        var protector = CreateProtector();
+
+        Assert.True(protector.HasProtectedValue("ntfy", """{"password":"enc:v1:not-valid"}"""));
+        Assert.False(protector.HasProtectedValue("ntfy", """{"serverUrl":"https://example.com/enc:v1:not-valid"}"""));
+        Assert.True(protector.HasProtectedValue("webhook", """{"url":"https://example.com","headers":{"X-Token":"enc:v1:x"}}"""));
+        Assert.False(protector.HasProtectedValue("webhook", """{"url":"https://example.com/enc:v1:x","headers":{"X-Trace":"1"}}"""));
     }
 }

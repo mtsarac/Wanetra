@@ -7,6 +7,7 @@ namespace Wanetra.Application.Notifications;
 public sealed class NotificationConfigurationService(
     INotificationConfigurationRepository repository,
     IEnumerable<INotificationProvider> providers,
+    NotificationSecretProtector secretProtector,
     TimeProvider timeProvider)
 {
     public Task<IReadOnlyList<NotificationConfiguration>> ListAsync(CancellationToken cancellationToken) =>
@@ -46,6 +47,7 @@ public sealed class NotificationConfigurationService(
                     : MergeBlankFields(existing.ConfigurationJson, configuration.ConfigurationJson);
             }
 
+            NotificationConfigurationJson.EnsureUnambiguous(json);
             Validate(configuration.Provider, json);
             prepared.Add(new NotificationConfiguration
             {
@@ -53,6 +55,8 @@ public sealed class NotificationConfigurationService(
                 Provider = configuration.Provider,
                 Enabled = configuration.Enabled,
                 ConfigurationJson = json,
+                SecretsUnreadable = existing?.SecretsUnreadable == true
+                    && secretProtector.HasProtectedValue(configuration.Provider, json),
                 CreatedAt = existing?.CreatedAt ?? now,
                 UpdatedAt = now,
             });

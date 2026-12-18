@@ -24,7 +24,7 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 
 ### Security
 
-- ntfy passwords and tokens and webhook header values are encrypted at rest with ASP.NET Core Data Protection. The key ring lives in `/data/keys`, existing plaintext values are migrated on the first start, `WANETRA_DATA_PROTECTION_CERTIFICATE` can protect the key ring with a certificate, and `WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS` keeps old keys readable during rotation. If the key ring is lost, the notification settings show the secrets as unreadable instead of clearing or rewriting them, and notifications are not sent until they are entered again.
+- ntfy passwords and tokens and webhook header values are encrypted at rest with ASP.NET Core Data Protection. The key ring lives in `/data/keys`, existing plaintext values are migrated on the first start (the WAL is checkpointed and the database rewritten with `VACUUM` afterwards), `WANETRA_DATA_PROTECTION_CERTIFICATE` can protect the key ring with a certificate, and `WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS` keeps old keys readable during rotation. If the key ring is lost, the notification settings show the secrets as unreadable instead of clearing or rewriting them, and notifications are not sent until they are entered again. Backups made before this version still contain plaintext notification secrets: rotate those credentials and treat the old backups as secret.
 
 ## [0.4.3] - 2026-11-05
 

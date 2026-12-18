@@ -78,6 +78,7 @@ public class NotificationSecretStorageTests
             {
                 Provider = "ntfy",
                 Enabled = true,
+                SecretsEncrypted = true,
                 ConfigurationJson =
                     $$"""{"serverUrl":"https://ntfy.sh","topic":"wanetra","password":"{{ciphertext}}"}""",
                 CreatedAt = DateTime.UtcNow,
@@ -85,6 +86,9 @@ public class NotificationSecretStorageTests
             });
             await db.SaveChangesAsync();
         }
+
+        var unreadable = await client.GetFromJsonAsync<NotificationConfigurationListResponse>("/api/notifications");
+        Assert.True(Assert.Single(unreadable!.Configurations).SecretsUnreadable);
 
         var list = await client.GetFromJsonAsync<NotificationConfigurationListResponse>("/api/notifications");
         var ntfy = Assert.Single(list!.Configurations);
@@ -101,16 +105,21 @@ public class NotificationSecretStorageTests
         var unrelated = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
             [new NotificationConfigurationUpdateRequest("ntfy", true, """{"serverUrl":"","topic":"","priority":"high"}""")]));
         Assert.Equal(HttpStatusCode.OK, unrelated.StatusCode);
+        Assert.True(Assert.Single((await unrelated.Content.ReadFromJsonAsync<NotificationConfigurationListResponse>())!.Configurations).SecretsUnreadable);
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
             var stored = await db.NotificationConfigurations.AsNoTracking().SingleAsync();
-            Assert.Contains(ciphertext, stored.ConfigurationJson);
+            Assert.True(stored.SecretsEncrypted);
+            Assert.DoesNotContain(ciphertext, stored.ConfigurationJson);
         }
+        var stillUnreadable = await client.GetFromJsonAsync<NotificationConfigurationListResponse>("/api/notifications");
+        Assert.True(Assert.Single(stillUnreadable!.Configurations).SecretsUnreadable);
 
         var replacement = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
             [new NotificationConfigurationUpdateRequest("ntfy", true, """{"serverUrl":"","topic":"","password":"new-password"}""")]));
         Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
+        Assert.False(Assert.Single((await replacement.Content.ReadFromJsonAsync<NotificationConfigurationListResponse>())!.Configurations).SecretsUnreadable);
 
         using (var scope = factory.Services.CreateScope())
         {
@@ -122,5 +131,51 @@ public class NotificationSecretStorageTests
             using var document = JsonDocument.Parse(configuration.ConfigurationJson);
             Assert.Equal("new-password", document.RootElement.GetProperty("password").GetString());
         }
+    }
+
+    [Fact]
+    public async Task A_user_secret_that_starts_with_the_protected_prefix_is_stored_encrypted_and_round_trips()
+    {
+        await using var factory = new WanetraApiFactory();
+        var client = factory.CreateApiClient();
+        const string userSecret = "enc:v1:user-secret";
+        var response = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
+            [new NotificationConfigurationUpdateRequest(
+                "ntfy",
+                true,
+                $$"""{"serverUrl":"https://ntfy.sh","topic":"wanetra","password":"{{userSecret}}"}""")]));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var stored = await scope.ServiceProvider.GetRequiredService<WanetraDbContext>()
+            .NotificationConfigurations.AsNoTracking().SingleAsync();
+        Assert.True(stored.SecretsEncrypted);
+        Assert.DoesNotContain(userSecret, stored.ConfigurationJson);
+
+        var configuration = Assert.Single(await scope.ServiceProvider
+            .GetRequiredService<INotificationConfigurationRepository>()
+            .ListAsync(CancellationToken.None));
+        Assert.False(configuration.SecretsUnreadable);
+        using var document = JsonDocument.Parse(configuration.ConfigurationJson);
+        Assert.Equal(userSecret, document.RootElement.GetProperty("password").GetString());
+    }
+
+    [Theory]
+    [InlineData("""{"serverUrl":"https://ntfy.sh","topic":"t","password":"first","password":"second"}""")]
+    [InlineData("""{"url":"https://example.com/hook","headers":{"Authorization":"first","Authorization":"second"}}""")]
+    public async Task Duplicate_json_property_names_are_rejected_with_a_clean_400(string configurationJson)
+    {
+        await using var factory = new WanetraApiFactory();
+        var client = factory.CreateApiClient();
+        var provider = configurationJson.Contains("serverUrl") ? "ntfy" : "webhook";
+
+        var response = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
+            [new NotificationConfigurationUpdateRequest(provider, true, configurationJson)]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid_request", (await response.Content.ReadFromJsonAsync<ApiError>())!.Code);
+        using var scope = factory.Services.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<WanetraDbContext>()
+            .NotificationConfigurations.AnyAsync());
     }
 }

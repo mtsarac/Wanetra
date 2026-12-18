@@ -16,7 +16,7 @@ internal sealed class NotificationConfigurationRepository(
             .AsNoTracking()
             .OrderBy(configuration => configuration.Id)
             .ToListAsync(cancellationToken);
-        foreach (var configuration in stored)
+        foreach (var configuration in stored.Where(configuration => configuration.SecretsEncrypted))
         {
             configuration.ConfigurationJson = Unprotect(configuration);
         }
@@ -61,6 +61,8 @@ internal sealed class NotificationConfigurationRepository(
                     Provider = configuration.Provider,
                     Enabled = configuration.Enabled,
                     ConfigurationJson = protectedJson,
+                    SecretsEncrypted = true,
+                    SecretsUnreadable = configuration.SecretsUnreadable,
                     CreatedAt = configuration.CreatedAt,
                     UpdatedAt = configuration.UpdatedAt,
                 };
@@ -73,6 +75,8 @@ internal sealed class NotificationConfigurationRepository(
             existing.Provider = configuration.Provider;
             existing.Enabled = configuration.Enabled;
             existing.ConfigurationJson = protectedJson;
+            existing.SecretsEncrypted = true;
+            existing.SecretsUnreadable = configuration.SecretsUnreadable;
             existing.UpdatedAt = configuration.UpdatedAt;
         }
 

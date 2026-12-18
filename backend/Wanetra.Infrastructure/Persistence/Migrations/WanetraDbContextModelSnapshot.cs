@@ -428,6 +428,12 @@ namespace Wanetra.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("SecretsEncrypted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("SecretsUnreadable")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT");
 

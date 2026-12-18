@@ -91,8 +91,13 @@ public class NotificationSecretKeyLossTests
                 var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
                 var stored = await db.NotificationConfigurations.AsNoTracking().SingleAsync();
                 using var document = JsonDocument.Parse(stored.ConfigurationJson);
-                Assert.Equal(tokenCiphertext, document.RootElement.GetProperty("token").GetString());
+                var rewrappedToken = document.RootElement.GetProperty("token").GetString();
+                Assert.NotEqual(tokenCiphertext, rewrappedToken);
                 Assert.NotEqual("plain-password", document.RootElement.GetProperty("password").GetString());
+                Assert.Equal(
+                    tokenCiphertext,
+                    scope.ServiceProvider.GetRequiredService<ISecretProtector>().Unprotect(rewrappedToken!));
+                Assert.True(stored.SecretsEncrypted);
             }
 
             using (var provider = BuildProvider(databasePath, originalKeys))
