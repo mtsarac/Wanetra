@@ -15,7 +15,7 @@ namespace Wanetra.Infrastructure.Persistence.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.13");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
             modelBuilder.Entity("Wanetra.Domain.AlertRule", b =>
                 {
@@ -495,7 +495,10 @@ namespace Wanetra.Infrastructure.Persistence.Migrations
                     b.HasIndex("OutageId", "Trigger", "ConfigurationId")
                         .IsUnique();
 
-                    b.ToTable("NotificationDeliveries");
+                    b.ToTable("NotificationDeliveries", t =>
+                        {
+                            t.HasCheckConstraint("CK_NotificationDeliveries_ExactlyOneTarget", "(\"DegradationEventId\" IS NOT NULL) + (\"OutageId\" IS NOT NULL) + (\"DeviceAlertId\" IS NOT NULL) = 1");
+                        });
                 });
 
             modelBuilder.Entity("Wanetra.Domain.Outage", b =>

@@ -14,6 +14,10 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 - **Breaking:** every state-changing `/api` request now needs the `X-Wanetra-Request` header, even when sign-in is off and for `/api/auth/*`, logout included. The web UI already sends it; scripts must send it too.
 - **Breaking:** Wanetra only accepts requests for `localhost` and `127.0.0.1` by default. Set `WANETRA_ALLOWED_HOSTS` (semicolon-separated) to add the LAN address or domain you use; requests for other hosts get `400 Bad Request`.
 
+### Fixed
+
+- Database upgrade removes notification deliveries that do not name exactly one target, since they violate the one-target rule, and logs their count and IDs at warning level. This migration keeps the NotificationDeliveries AUTOINCREMENT high-water mark, and the latest probe rollup buckets are read with one grouped query instead of one query per target.
+
 ## [0.4.3] - 2026-11-05
 
 ### Changed

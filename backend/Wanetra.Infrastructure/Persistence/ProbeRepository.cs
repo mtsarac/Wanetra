@@ -70,27 +70,12 @@ internal sealed class ProbeRepository(WanetraDbContext dbContext) : IProbeReposi
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<int, DateTime>> GetLatestRollupBucketsAsync(
-        ProbeResolution resolution, CancellationToken cancellationToken)
-    {
-        var targetIds = await dbContext.ProbeRollups
+        ProbeResolution resolution, CancellationToken cancellationToken) =>
+        await dbContext.ProbeRollups
             .Where(rollup => rollup.Resolution == resolution)
-            .Select(rollup => rollup.TargetId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        var latest = new Dictionary<int, DateTime>();
-        foreach (var targetId in targetIds)
-        {
-            var bucket = await dbContext.ProbeRollups
-                .Where(rollup => rollup.Resolution == resolution && rollup.TargetId == targetId)
-                .OrderByDescending(rollup => rollup.BucketStart)
-                .Select(rollup => new { rollup.BucketStart })
-                .FirstAsync(cancellationToken);
-            latest[targetId] = bucket.BucketStart;
-        }
-
-        return latest;
-    }
+            .GroupBy(rollup => rollup.TargetId)
+            .Select(group => new { TargetId = group.Key, BucketStart = group.Max(rollup => rollup.BucketStart) })
+            .ToDictionaryAsync(row => row.TargetId, row => row.BucketStart, cancellationToken);
 
     public Task<int> DeleteSamplesOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken) =>
         dbContext.ProbeSamples.Where(sample => sample.Timestamp < cutoff).ExecuteDeleteAsync(cancellationToken);
