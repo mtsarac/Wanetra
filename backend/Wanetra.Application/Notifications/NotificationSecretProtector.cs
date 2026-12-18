@@ -16,13 +16,44 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
     public string Protect(string provider, string configurationJson) =>
         Transform(provider, configurationJson, secretProtector.Protect);
 
-    public string ProtectKeepingProtectedValues(string provider, string configurationJson) =>
-        Transform(provider, configurationJson, ProtectValue);
+    public string Protect(string provider, string configurationJson, string? storedConfigurationJson)
+    {
+        if (string.IsNullOrWhiteSpace(configurationJson) || ParseObject(configurationJson) is not { } root)
+        {
+            return configurationJson;
+        }
 
-    private string ProtectValue(string text) =>
-        text.StartsWith(NotificationSecretFormat.ProtectedPrefix, StringComparison.Ordinal)
-            ? text
-            : secretProtector.Protect(text);
+        if (string.IsNullOrWhiteSpace(storedConfigurationJson) || ParseObject(storedConfigurationJson) is not { } stored)
+        {
+            return Transform(provider, configurationJson, secretProtector.Protect);
+        }
+
+        var storedValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var target in SecretTargets(provider, stored))
+        {
+            if (target.Owner[target.Name] is JsonValue value && value.TryGetValue<string>(out var text))
+            {
+                storedValues[target.Name] = text;
+            }
+        }
+
+        var changed = false;
+        foreach (var target in SecretTargets(provider, root))
+        {
+            if (target.Owner[target.Name] is not JsonValue value
+                || !value.TryGetValue<string>(out var text)
+                || string.IsNullOrWhiteSpace(text)
+                || (storedValues.TryGetValue(target.Name, out var storedText) && storedText == text))
+            {
+                continue;
+            }
+
+            target.Owner[target.Name] = secretProtector.Protect(text);
+            changed = true;
+        }
+
+        return changed ? root.ToJsonString() : configurationJson;
+    }
 
     public string Unprotect(string provider, string configurationJson) =>
         Transform(provider, configurationJson, secretProtector.Unprotect);

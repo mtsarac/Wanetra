@@ -16,6 +16,11 @@ internal sealed class NotificationConfigurationRepository(
             .AsNoTracking()
             .OrderBy(configuration => configuration.Id)
             .ToListAsync(cancellationToken);
+        foreach (var configuration in stored)
+        {
+            configuration.SecretsUnreadable = false;
+        }
+
         foreach (var configuration in stored.Where(configuration => configuration.SecretsEncrypted))
         {
             configuration.ConfigurationJson = Unprotect(configuration);
@@ -53,9 +58,11 @@ internal sealed class NotificationConfigurationRepository(
         dbContext.NotificationConfigurations.RemoveRange(stored.Where(configuration => !retainedIds.Contains(configuration.Id)));
         foreach (var configuration in configurations)
         {
-            var protectedJson = configuration.SecretsUnreadable
-                ? secretProtector.ProtectKeepingProtectedValues(configuration.Provider, configuration.ConfigurationJson)
-                : secretProtector.Protect(configuration.Provider, configuration.ConfigurationJson);
+            var storedJson = configuration.Id == 0 ? null : byId[configuration.Id].ConfigurationJson;
+            var protectedJson = secretProtector.Protect(
+                configuration.Provider,
+                configuration.ConfigurationJson,
+                storedJson);
             if (configuration.Id == 0)
             {
                 var entity = new NotificationConfiguration
@@ -64,7 +71,6 @@ internal sealed class NotificationConfigurationRepository(
                     Enabled = configuration.Enabled,
                     ConfigurationJson = protectedJson,
                     SecretsEncrypted = true,
-                    SecretsUnreadable = configuration.SecretsUnreadable,
                     CreatedAt = configuration.CreatedAt,
                     UpdatedAt = configuration.UpdatedAt,
                 };
@@ -78,7 +84,6 @@ internal sealed class NotificationConfigurationRepository(
             existing.Enabled = configuration.Enabled;
             existing.ConfigurationJson = protectedJson;
             existing.SecretsEncrypted = true;
-            existing.SecretsUnreadable = configuration.SecretsUnreadable;
             existing.UpdatedAt = configuration.UpdatedAt;
         }
 
