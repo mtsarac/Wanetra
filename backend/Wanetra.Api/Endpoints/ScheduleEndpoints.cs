@@ -1,4 +1,5 @@
 using Wanetra.Api.Contracts;
+using Wanetra.Api.Errors;
 using Wanetra.Application.Scheduling;
 
 namespace Wanetra.Api.Endpoints;
@@ -11,9 +12,9 @@ public static class ScheduleEndpoints
     {
         var schedule = endpoints.MapGroup("/api/schedule");
 
-        schedule.MapGet("", Get);
-        schedule.MapPut("", Update);
-        schedule.MapGet("/next-runs", GetNextRuns);
+        schedule.MapGet("", Get).AddEndpointFilter<ApiExceptionFilter>();
+        schedule.MapPut("", Update).AddEndpointFilter<ApiExceptionFilter>();
+        schedule.MapGet("/next-runs", GetNextRuns).AddEndpointFilter<ApiExceptionFilter>();
 
         return endpoints;
     }
@@ -23,15 +24,7 @@ public static class ScheduleEndpoints
         CancellationToken cancellationToken)
     {
         var settings = await service.GetAsync(cancellationToken);
-        IReadOnlyList<DateTime> runs;
-        try
-        {
-            runs = await service.GetNextRunsAsync(DefaultNextRuns, cancellationToken);
-        }
-        catch (ArgumentException ex)
-        {
-            return Invalid(ex.Message);
-        }
+        var runs = await service.GetNextRunsAsync(DefaultNextRuns, cancellationToken);
 
         return Results.Ok(ScheduleResponse.From(settings, runs));
     }
@@ -41,23 +34,14 @@ public static class ScheduleEndpoints
         ScheduleService service,
         CancellationToken cancellationToken)
     {
-        ScheduleResponse response;
-        try
-        {
-            var settings = await service.UpdateAsync(
-                request.Enabled,
-                request.CronExpression,
-                request.Timezone,
-                cancellationToken);
-            var runs = await service.GetNextRunsAsync(DefaultNextRuns, cancellationToken);
-            response = ScheduleResponse.From(settings, runs);
-        }
-        catch (ArgumentException ex)
-        {
-            return Invalid(ex.Message);
-        }
+        var settings = await service.UpdateAsync(
+            request.Enabled,
+            request.CronExpression,
+            request.Timezone,
+            cancellationToken);
+        var runs = await service.GetNextRunsAsync(DefaultNextRuns, cancellationToken);
 
-        return Results.Ok(response);
+        return Results.Ok(ScheduleResponse.From(settings, runs));
     }
 
     private static async Task<IResult> GetNextRuns(
@@ -65,19 +49,12 @@ public static class ScheduleEndpoints
         CancellationToken cancellationToken,
         int count = DefaultNextRuns)
     {
-        IReadOnlyList<DateTime> runs;
-        try
-        {
-            runs = await service.GetNextRunsAsync(count, cancellationToken);
-        }
-        catch (ArgumentOutOfRangeException)
+        if (count is < 1 or > ScheduleCalculator.MaxNextRuns)
         {
             return Invalid($"count must be between 1 and {ScheduleCalculator.MaxNextRuns}.");
         }
-        catch (ArgumentException ex)
-        {
-            return Invalid(ex.Message);
-        }
+
+        var runs = await service.GetNextRunsAsync(count, cancellationToken);
 
         return Results.Ok(new ScheduleNextRunsResponse(runs));
     }

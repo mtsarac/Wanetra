@@ -1,4 +1,5 @@
 using Wanetra.Api.Contracts;
+using Wanetra.Api.Errors;
 using Wanetra.Application.Settings;
 
 namespace Wanetra.Api.Endpoints;
@@ -26,21 +27,9 @@ public static class SettingsEndpoints
                 return Results.BadRequest(new ApiError("invalid_request", "Values dictionary is required."));
             }
 
-            try
-            {
-                var updated = await service.UpdateAsync(request.Values, cancellationToken);
-                return Results.Ok(ToResponse(updated));
-            }
-            catch (SettingsException ex)
-            {
-                return ex.Kind switch
-                {
-                    SettingsErrorKind.UnknownSetting => Results.BadRequest(new ApiError("unknown_setting", ex.Message)),
-                    SettingsErrorKind.SettingLocked => Results.Conflict(new ApiError("setting_locked", ex.Message)),
-                    _ => Results.BadRequest(new ApiError("invalid_setting", ex.Message)),
-                };
-            }
-        });
+            var updated = await service.UpdateAsync(request.Values, cancellationToken);
+            return Results.Ok(ToResponse(updated));
+        }).AddEndpointFilter<ApiExceptionFilter>();
 
         return endpoints;
     }

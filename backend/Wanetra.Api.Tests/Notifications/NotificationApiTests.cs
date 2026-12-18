@@ -260,4 +260,20 @@ public class NotificationApiTests
         var body = await test.Content.ReadAsStringAsync();
         Assert.DoesNotContain("super-secret-value", body);
     }
+
+    [Theory]
+    [InlineData("webhook", "{}")]
+    [InlineData("webhook", "not-json")]
+    [InlineData("ntfy", "{}")]
+    public async Task Test_invalid_configuration_returns_bad_request(string provider, string json)
+    {
+        await using var factory = new WanetraApiFactory();
+        var client = factory.CreateApiClient();
+
+        var test = await client.PostAsJsonAsync("/api/notifications/test", new NotificationTestRequest(null, provider, json));
+
+        Assert.Equal(HttpStatusCode.BadRequest, test.StatusCode);
+        var error = await test.Content.ReadFromJsonAsync<ApiError>();
+        Assert.Equal("invalid_request", error!.Code);
+    }
 }
