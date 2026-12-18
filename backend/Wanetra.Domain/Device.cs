@@ -29,6 +29,38 @@ public class Device
     public DateTime FirstSeenAt { get; set; }
     public DateTime LastSeenAt { get; set; }
     public DateTime LastStateChangeAt { get; set; }
+
+    public bool MarkSeen(DateTime now)
+    {
+        MissedScans = 0;
+        LastSeenAt = now;
+        if (Online)
+        {
+            return false;
+        }
+
+        Online = true;
+        LastStateChangeAt = now;
+        return true;
+    }
+
+    public bool RecordMissedScan(int offlineAfterScans, DateTime now)
+    {
+        if (!Online)
+        {
+            return false;
+        }
+
+        MissedScans++;
+        if (MissedScans < offlineAfterScans)
+        {
+            return false;
+        }
+
+        Online = false;
+        LastStateChangeAt = now;
+        return true;
+    }
 }
 
 public enum DeviceEventType

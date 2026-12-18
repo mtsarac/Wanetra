@@ -168,10 +168,8 @@ public sealed class LanScanService(
                 continue;
             }
 
-            if (!device.Online)
+            if (device.MarkSeen(now))
             {
-                device.Online = true;
-                device.LastStateChangeAt = now;
                 events.Add((device, DeviceEventType.Online, host.Ip));
                 resolutions.Add(device);
             }
@@ -186,8 +184,6 @@ public sealed class LanScanService(
                 device.CurrentIp = host.Ip;
             }
 
-            device.MissedScans = 0;
-            device.LastSeenAt = now;
             device.Hostname = host.Hostname ?? device.Hostname;
             device.Description = host.Description ?? device.Description;
             device.Vendor = vendor ?? device.Vendor;
@@ -195,14 +191,11 @@ public sealed class LanScanService(
 
         foreach (var device in known.Values.Where(device => device.Online && !seen.Contains(device.Mac)))
         {
-            device.MissedScans++;
-            if (device.MissedScans < offlineAfter)
+            if (!device.RecordMissedScan(offlineAfter, now))
             {
                 continue;
             }
 
-            device.Online = false;
-            device.LastStateChangeAt = now;
             events.Add((device, DeviceEventType.Offline, null));
             if (device.Watch)
             {
