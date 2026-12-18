@@ -23,7 +23,7 @@ public class SpeedTestApiTests
         {
             Run = _ => Task.FromResult(new SpeedTestResult { Engine = "ignored", DownloadMbps = 812.3 }),
         };
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.PostAsync("/api/speedtests/run", content: null);
 
@@ -56,7 +56,7 @@ public class SpeedTestApiTests
         var running = coordinator.TryStart(SpeedTestTrigger.Manual);
         Assert.NotNull(running);
 
-        var response = await factory.CreateClient().PostAsync("/api/speedtests/run", content: null);
+        var response = await factory.CreateApiClient().PostAsync("/api/speedtests/run", content: null);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("speedtest_already_running", (await response.Content.ReadFromJsonAsync<ApiError>())!.Code);
@@ -77,7 +77,7 @@ public class SpeedTestApiTests
                 throw new InvalidOperationException("A local runner failure");
             },
         };
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var running = factory.Services.GetRequiredService<SpeedTestCoordinator>()
             .TryStart(SpeedTestTrigger.Scheduled);
@@ -104,7 +104,7 @@ public class SpeedTestApiTests
     {
         await using var factory = new SpeedTestApiFactory();
 
-        var status = await factory.CreateClient()
+        var status = await factory.CreateApiClient()
             .GetFromJsonAsync<SpeedTestStatusResponse>("/api/speedtests/status");
 
         Assert.Equal("idle", status!.State);
@@ -118,7 +118,7 @@ public class SpeedTestApiTests
         await using var factory = new SpeedTestApiFactory();
         await SeedAsync(factory);
 
-        var latest = await factory.CreateClient()
+        var latest = await factory.CreateApiClient()
             .GetFromJsonAsync<SpeedTestResultResponse>("/api/speedtests/latest");
 
         Assert.Equal(ThirdRun, latest!.Timestamp);
@@ -130,7 +130,7 @@ public class SpeedTestApiTests
     {
         await using var factory = new SpeedTestApiFactory();
 
-        var response = await factory.CreateClient().GetAsync("/api/speedtests/latest");
+        var response = await factory.CreateApiClient().GetAsync("/api/speedtests/latest");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("speedtest_not_found", (await response.Content.ReadFromJsonAsync<ApiError>())!.Code);
@@ -141,7 +141,7 @@ public class SpeedTestApiTests
     {
         await using var factory = new SpeedTestApiFactory();
         await SeedAsync(factory);
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var history = await client.GetFromJsonAsync<SpeedTestHistoryResponse>("/api/speedtests");
         var wanted = history!.Items.Single(item => item.Timestamp == FirstRun);
@@ -159,7 +159,7 @@ public class SpeedTestApiTests
     {
         await using var factory = new SpeedTestApiFactory();
 
-        var response = await factory.CreateClient().GetAsync("/api/speedtests/9999");
+        var response = await factory.CreateApiClient().GetAsync("/api/speedtests/9999");
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("speedtest_not_found", (await response.Content.ReadFromJsonAsync<ApiError>())!.Code);
@@ -171,7 +171,7 @@ public class SpeedTestApiTests
         await using var factory = new SpeedTestApiFactory();
         await SeedAsync(factory);
 
-        var history = await factory.CreateClient()
+        var history = await factory.CreateApiClient()
             .GetFromJsonAsync<SpeedTestHistoryResponse>("/api/speedtests");
 
         Assert.Equal([ThirdRun, SecondRun, FirstRun], history!.Items.Select(item => item.Timestamp));
@@ -185,7 +185,7 @@ public class SpeedTestApiTests
         await using var factory = new SpeedTestApiFactory();
         await SeedAsync(factory);
 
-        var history = await factory.CreateClient()
+        var history = await factory.CreateApiClient()
             .GetFromJsonAsync<SpeedTestHistoryResponse>("/api/speedtests?sort=asc");
 
         Assert.Equal([FirstRun, SecondRun, ThirdRun], history!.Items.Select(item => item.Timestamp));
@@ -197,7 +197,7 @@ public class SpeedTestApiTests
         await using var factory = new SpeedTestApiFactory();
         await SeedAsync(factory);
 
-        var history = await factory.CreateClient()
+        var history = await factory.CreateApiClient()
             .GetFromJsonAsync<SpeedTestHistoryResponse>("/api/speedtests?page=2&pageSize=2");
 
         Assert.Equal(FirstRun, Assert.Single(history!.Items).Timestamp);
@@ -218,7 +218,7 @@ public class SpeedTestApiTests
         await using var factory = new SpeedTestApiFactory();
         await SeedAsync(factory);
 
-        var history = await factory.CreateClient()
+        var history = await factory.CreateApiClient()
             .GetFromJsonAsync<SpeedTestHistoryResponse>($"/api/speedtests{query}");
 
         Assert.Equal(expectedCount, history!.Items.Count);
@@ -235,7 +235,7 @@ public class SpeedTestApiTests
     {
         await using var factory = new SpeedTestApiFactory();
 
-        var response = await factory.CreateClient().GetAsync($"/api/speedtests{query}");
+        var response = await factory.CreateApiClient().GetAsync($"/api/speedtests{query}");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid_request", (await response.Content.ReadFromJsonAsync<ApiError>())!.Code);

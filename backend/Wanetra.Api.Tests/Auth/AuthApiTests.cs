@@ -12,23 +12,18 @@ public class AuthApiTests
     private const string Username = "owner";
     private const string Password = "correct-horse-battery";
 
-    private static HttpClient NewClient(WanetraApiFactory factory, bool csrfHeader = true)
-    {
-        var client = factory.CreateClient();
-        if (csrfHeader)
-        {
-            client.DefaultRequestHeaders.Add(AuthMiddleware.CsrfHeader, "1");
-        }
-
-        return client;
-    }
-
     private static string SetupCode(WanetraApiFactory factory) =>
         factory.Services.GetRequiredService<SetupCodeProvider>().Current
         ?? throw new InvalidOperationException("No setup code was generated.");
 
     private static async Task<HttpResponseMessage> SetupAsync(WanetraApiFactory factory, HttpClient client) =>
         await client.PostAsJsonAsync("/api/auth/setup", new SetupRequest(SetupCode(factory), Username, Password));
+
+    private static async Task AssertCsrfRejected(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("csrf_header_required", (await response.Content.ReadFromJsonAsync<ApiError>())!.Code);
+    }
 
     private static async Task<AuthStatusResponse> StatusAsync(HttpClient client) =>
         (await client.GetFromJsonAsync<AuthStatusResponse>("/api/auth/status"))!;
@@ -37,7 +32,7 @@ public class AuthApiTests
     public async Task Fresh_install_requires_setup_and_blocks_the_api_but_not_health()
     {
         await using var factory = new AuthApiFactory();
-        using var client = NewClient(factory);
+        using var client = factory.CreateApiClient();
 
         var status = await StatusAsync(client);
         Assert.True(status.AuthEnabled);
@@ -58,7 +53,7 @@ public class AuthApiTests
     public async Task Setup_rejects_a_wrong_code_then_creates_the_account_and_signs_in()
     {
         await using var factory = new AuthApiFactory();
-        using var client = NewClient(factory);
+        using var client = factory.CreateApiClient();
 
         var wrong = await client.PostAsJsonAsync("/api/auth/setup", new SetupRequest("AAAA-AAAA-AAAA", Username, Password));
         Assert.Equal(HttpStatusCode.Forbidden, wrong.StatusCode);
@@ -84,7 +79,7 @@ public class AuthApiTests
     public async Task Setup_validates_username_and_password_without_consuming_the_code()
     {
         await using var factory = new AuthApiFactory();
-        using var client = NewClient(factory);
+        using var client = factory.CreateApiClient();
         var code = SetupCode(factory);
 
         var shortPassword = await client.PostAsJsonAsync("/api/auth/setup", new SetupRequest(code, Username, "short"));
@@ -99,10 +94,10 @@ public class AuthApiTests
     public async Task Login_logout_and_unauthenticated_access_after_setup()
     {
         await using var factory = new AuthApiFactory();
-        using var owner = NewClient(factory);
+        using var owner = factory.CreateApiClient();
         await SetupAsync(factory, owner);
 
-        using var stranger = NewClient(factory);
+        using var stranger = factory.CreateApiClient();
         var denied = await stranger.GetAsync("/api/settings");
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         Assert.Equal("unauthorized", (await denied.Content.ReadFromJsonAsync<ApiError>())!.Code);
@@ -125,9 +120,9 @@ public class AuthApiTests
     public async Task Repeated_failed_logins_are_throttled()
     {
         await using var factory = new AuthApiFactory();
-        using var client = NewClient(factory);
+        using var client = factory.CreateApiClient();
         await SetupAsync(factory, client);
-        using var stranger = NewClient(factory);
+        using var stranger = factory.CreateApiClient();
 
         for (var i = 0; i < LoginThrottle.PerKeyLimit; i++)
         {
@@ -144,15 +139,19 @@ public class AuthApiTests
     public async Task State_changing_requests_need_the_csrf_header()
     {
         await using var factory = new AuthApiFactory();
-        using var withHeader = NewClient(factory);
+        using var withHeader = factory.CreateApiClient();
         await SetupAsync(factory, withHeader);
 
-        using var withoutHeader = NewClient(factory, csrfHeader: false);
-        await withoutHeader.PostAsJsonAsync("/api/auth/login", new LoginRequest(Username, Password));
+        using var withoutHeader = factory.CreateClient();
+        using var login = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = JsonContent.Create(new LoginRequest(Username, Password)),
+        };
+        login.Headers.Add(AuthMiddleware.CsrfHeader, "1");
+        Assert.Equal(HttpStatusCode.OK, (await withoutHeader.SendAsync(login)).StatusCode);
 
-        var rejected = await withoutHeader.PostAsync("/api/speedtests/run", null);
-        Assert.Equal(HttpStatusCode.Forbidden, rejected.StatusCode);
-        Assert.Equal("csrf_header_required", (await rejected.Content.ReadFromJsonAsync<ApiError>())!.Code);
+        await AssertCsrfRejected(await withoutHeader.PostAsync("/api/speedtests/run", null));
+        await AssertCsrfRejected(await withoutHeader.PostAsync("/api/auth/logout", null));
         Assert.Equal(HttpStatusCode.OK, (await withoutHeader.GetAsync("/api/settings")).StatusCode);
     }
 
@@ -160,10 +159,10 @@ public class AuthApiTests
     public async Task Metrics_accepts_a_session_or_the_generated_bearer_token_only()
     {
         await using var factory = new AuthApiFactory();
-        using var owner = NewClient(factory);
+        using var owner = factory.CreateApiClient();
         await SetupAsync(factory, owner);
 
-        using var anonymous = NewClient(factory);
+        using var anonymous = factory.CreateApiClient();
         var denied = await anonymous.GetAsync("/metrics");
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
         Assert.Equal("Bearer", denied.Headers.WwwAuthenticate.Single().Scheme);
@@ -174,12 +173,12 @@ public class AuthApiTests
         Assert.StartsWith("wnm_", token);
         Assert.True((await StatusAsync(owner)).MetricsTokenConfigured);
 
-        using var scraper = NewClient(factory);
+        using var scraper = factory.CreateApiClient();
         scraper.DefaultRequestHeaders.Authorization = new("Bearer", token);
         Assert.Equal(HttpStatusCode.OK, (await scraper.GetAsync("/metrics")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await scraper.GetAsync("/api/settings")).StatusCode);
 
-        using var wrong = NewClient(factory);
+        using var wrong = factory.CreateApiClient();
         wrong.DefaultRequestHeaders.Authorization = new("Bearer", "wnm_wrong");
         Assert.Equal(HttpStatusCode.Unauthorized, (await wrong.GetAsync("/metrics")).StatusCode);
 
@@ -191,9 +190,9 @@ public class AuthApiTests
     public async Task Change_password_checks_the_current_one_and_revokes_other_sessions()
     {
         await using var factory = new AuthApiFactory();
-        using var first = NewClient(factory);
+        using var first = factory.CreateApiClient();
         await SetupAsync(factory, first);
-        using var second = NewClient(factory);
+        using var second = factory.CreateApiClient();
         await second.PostAsJsonAsync("/api/auth/login", new LoginRequest(Username, Password));
 
         var wrongCurrent = await first.PostAsJsonAsync("/api/auth/change-password", new ChangePasswordRequest("nope-nope-nope", "brand-new-password"));
@@ -207,7 +206,7 @@ public class AuthApiTests
         Assert.Equal(HttpStatusCode.OK, (await first.GetAsync("/api/settings")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await second.GetAsync("/api/settings")).StatusCode);
 
-        using var fresh = NewClient(factory);
+        using var fresh = factory.CreateApiClient();
         Assert.Equal(HttpStatusCode.Unauthorized, (await fresh.PostAsJsonAsync("/api/auth/login", new LoginRequest(Username, Password))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await fresh.PostAsJsonAsync("/api/auth/login", new LoginRequest(Username, "brand-new-password"))).StatusCode);
     }
@@ -216,7 +215,7 @@ public class AuthApiTests
     public async Task Authentication_can_be_disabled_with_the_password_and_enabled_again()
     {
         await using var factory = new AuthApiFactory();
-        using var owner = NewClient(factory);
+        using var owner = factory.CreateApiClient();
         await SetupAsync(factory, owner);
 
         var wrong = await owner.PostAsJsonAsync("/api/auth/disable", new DisableAuthRequest("nope-nope-nope"));
@@ -225,7 +224,7 @@ public class AuthApiTests
 
         Assert.Equal(HttpStatusCode.NoContent, (await owner.PostAsJsonAsync("/api/auth/disable", new DisableAuthRequest(Password))).StatusCode);
 
-        using var anonymous = NewClient(factory);
+        using var anonymous = factory.CreateApiClient();
         var openStatus = await StatusAsync(anonymous);
         Assert.False(openStatus.AuthEnabled);
         Assert.True(openStatus.Authenticated);
@@ -243,7 +242,7 @@ public class AuthApiTests
     public async Task Environment_variable_overrides_the_stored_choice_and_locks_the_ui()
     {
         await using var factory = new AuthApiFactory("disabled");
-        using var client = NewClient(factory);
+        using var client = factory.CreateApiClient();
 
         var status = await StatusAsync(client);
         Assert.False(status.AuthEnabled);
@@ -258,7 +257,7 @@ public class AuthApiTests
     public async Task Environment_enabled_blocks_disabling_from_the_ui()
     {
         await using var factory = new AuthApiFactory("enabled");
-        using var client = NewClient(factory);
+        using var client = factory.CreateApiClient();
         await SetupAsync(factory, client);
 
         var response = await client.PostAsJsonAsync("/api/auth/disable", new DisableAuthRequest(Password));
@@ -274,5 +273,33 @@ public class AuthApiTests
 
         Assert.ThrowsAny<Exception>(() => factory.CreateClient());
         await Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Csrf_header_is_required_when_sign_in_is_off()
+    {
+        await using var factory = new AuthApiFactory("disabled");
+        using var withoutHeader = factory.CreateClient();
+        using var withHeader = factory.CreateApiClient();
+
+        await AssertCsrfRejected(await withoutHeader.PostAsync("/api/devices/mark-all-known", null));
+
+        Assert.NotEqual(HttpStatusCode.Forbidden, (await withHeader.PostAsync("/api/devices/mark-all-known", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await withoutHeader.GetAsync("/api/settings")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Csrf_header_is_required_for_public_auth_endpoints_including_logout()
+    {
+        await using var factory = new AuthApiFactory();
+        using var withoutHeader = factory.CreateClient();
+
+        foreach (var path in new[] { "/api/auth/setup", "/api/auth/login", "/api/auth/logout" })
+        {
+            await AssertCsrfRejected(await withoutHeader.PostAsync(path, null));
+        }
+
+        using var withHeader = factory.CreateApiClient();
+        Assert.Equal(HttpStatusCode.NoContent, (await withHeader.PostAsync("/api/auth/logout", null)).StatusCode);
     }
 }

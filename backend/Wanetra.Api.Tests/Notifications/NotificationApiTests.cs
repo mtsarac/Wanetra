@@ -15,7 +15,7 @@ public class NotificationApiTests
     public async Task Get_returns_empty_list_initially()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var list = await client.GetFromJsonAsync<NotificationConfigurationListResponse>("/api/notifications");
 
@@ -26,7 +26,7 @@ public class NotificationApiTests
     public async Task Put_ignores_empty_disabled_providers_but_rejects_an_enabled_incomplete_provider()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var empty = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
         [
@@ -46,7 +46,7 @@ public class NotificationApiTests
     public async Task Put_persists_and_redacts_configuration()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var update = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
         [
@@ -74,7 +74,7 @@ public class NotificationApiTests
     public async Task Webhook_method_headers_and_id_survive_blank_toggle_save_without_exposing_secrets()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var initial = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
             [new NotificationConfigurationUpdateRequest(
                 "webhook",
@@ -109,7 +109,7 @@ public class NotificationApiTests
     public async Task Configuration_metadata_exposes_ntfy_fields_but_not_credentials()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var saved = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
             [new NotificationConfigurationUpdateRequest(
                 "ntfy",
@@ -131,7 +131,7 @@ public class NotificationApiTests
     public async Task Put_preserves_blank_secret_fields_while_updating_other_settings()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var first = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
             [new NotificationConfigurationUpdateRequest("ntfy", true, NtfyJson)]));
         Assert.Equal(HttpStatusCode.OK, first.StatusCode);
@@ -156,7 +156,7 @@ public class NotificationApiTests
     public async Task Put_blank_json_preserves_stored_secrets()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var first = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
             [new NotificationConfigurationUpdateRequest("ntfy", true, NtfyJson)]));
@@ -188,7 +188,7 @@ public class NotificationApiTests
     public async Task Put_rejects_invalid_config(string provider, string json)
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var update = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
             [new NotificationConfigurationUpdateRequest(provider, true, json)]));
@@ -206,7 +206,7 @@ public class NotificationApiTests
     public async Task Put_allows_private_network_notification_urls(string provider, string json)
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
             [new NotificationConfigurationUpdateRequest(provider, true, json)]));
@@ -218,7 +218,7 @@ public class NotificationApiTests
     public async Task Test_unknown_provider_returns_bad_request()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var test = await client.PostAsJsonAsync("/api/notifications/test", new NotificationTestRequest(null, "bogus", "{}"));
 
@@ -229,7 +229,7 @@ public class NotificationApiTests
     public async Task Test_missing_target_returns_bad_request()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var test = await client.PostAsJsonAsync("/api/notifications/test", new NotificationTestRequest(null, null, null));
 
@@ -240,7 +240,7 @@ public class NotificationApiTests
     public async Task Test_unknown_id_returns_not_found()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var test = await client.PostAsJsonAsync("/api/notifications/test", new NotificationTestRequest(999, null, null));
 
@@ -251,7 +251,7 @@ public class NotificationApiTests
     public async Task Test_unreachable_webhook_returns_502_without_secret_leak()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var json = """{"url":"http://127.0.0.1:1/hook","headers":{"X-Token":"super-secret-value"}}""";
 
         var test = await client.PostAsJsonAsync("/api/notifications/test", new NotificationTestRequest(null, "webhook", json));

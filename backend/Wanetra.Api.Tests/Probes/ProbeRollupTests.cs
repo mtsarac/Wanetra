@@ -191,7 +191,7 @@ public class ProbeRollupTests
     public async Task Deleting_a_target_removes_its_samples_and_rollups()
     {
         await using var factory = new ProbeApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedAsync(factory, Sample(2, Hour11, 10), Sample(3, Hour11, 10));
         factory.Time.Advance(TimeSpan.FromHours(2));
         await RollUpAsync(factory);

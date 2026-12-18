@@ -14,7 +14,7 @@ public class AlertRuleApiTests
     public async Task Default_alert_rule_can_be_updated_and_read_back()
     {
         await using var factory = new WanetraApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateApiClient();
 
         var initial = await client.GetFromJsonAsync<AlertRuleResponse>("/api/alerts/rule");
         Assert.NotNull(initial);
@@ -61,7 +61,7 @@ public class AlertRuleApiTests
     public async Task Disabling_alert_rule_closes_active_incident_and_reenable_does_not_reopen_it()
     {
         await using var factory = new WanetraApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateApiClient();
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
@@ -117,7 +117,7 @@ public class AlertRuleApiTests
     public async Task Alert_rule_rejects_invalid_threshold_configuration()
     {
         await using var factory = new WanetraApiFactory();
-        using var client = factory.CreateClient();
+        using var client = factory.CreateApiClient();
         var request = new AlertRuleUpdateRequest(
             "WAN health",
             true,

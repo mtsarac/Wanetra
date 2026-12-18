@@ -27,6 +27,14 @@ public sealed class AuthMiddleware(RequestDelegate next)
             return;
         }
 
+        if (path.StartsWithSegments("/api")
+            && !IsSafeMethod(context.Request.Method)
+            && !context.Request.Headers.ContainsKey(CsrfHeader))
+        {
+            await RejectCsrf(context);
+            return;
+        }
+
         var cancellationToken = context.RequestAborted;
         var policy = await auth.GetPolicyAsync(cancellationToken);
         var isPublic = PublicPaths.Any(publicPath => path.Equals(publicPath, StringComparison.OrdinalIgnoreCase));
@@ -49,16 +57,15 @@ public sealed class AuthMiddleware(RequestDelegate next)
             return;
         }
 
-        if (!IsSafeMethod(context.Request.Method) && !context.Request.Headers.ContainsKey(CsrfHeader))
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsJsonAsync(
-                new ApiError("csrf_header_required", $"State-changing requests must send the {CsrfHeader} header."),
-                cancellationToken);
-            return;
-        }
-
         await next(context);
+    }
+
+    private static async Task RejectCsrf(HttpContext context)
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(
+            new ApiError("csrf_header_required", $"State-changing requests must send the {CsrfHeader} header."),
+            context.RequestAborted);
     }
 
     private static async Task Reject(HttpContext context, AuthPolicy policy, bool isMetrics)

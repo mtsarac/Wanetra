@@ -86,7 +86,7 @@ public class LanScanServiceTests
     public async Task New_device_alerts_can_be_turned_off()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await factory.AddWebhookDestinationAsync();
         await SeedBaselineAsync(factory);
         var put = await client.PutAsJsonAsync("/api/settings", new { values = new Dictionary<string, object?> { ["lan.alertOnNewDevice"] = false } });
@@ -252,7 +252,7 @@ public class LanScanServiceTests
     public async Task A_configured_network_replaces_detection_and_is_validated()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         factory.Scanner.Hosts.Add(Host("10.0.5.4", Laptop));
 
         var invalid = await client.PutAsJsonAsync("/api/settings", new { values = new Dictionary<string, object?> { ["lan.cidr"] = "8.8.8.0/24" } });
@@ -275,7 +275,7 @@ public class LanScanServiceTests
     public async Task Watching_a_device_adds_a_ping_target_that_follows_its_address()
     {
         await using var factory = new LanApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         await SeedBaselineAsync(factory);
         var laptopId = (await factory.DevicesAsync()).Single(device => device.Mac == Laptop).Id;
 

@@ -12,7 +12,7 @@ public class ScheduleApiTests
     public async Task Get_returns_default_disabled_schedule_with_empty_next_runs()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.GetAsync("/api/schedule");
 
@@ -30,7 +30,7 @@ public class ScheduleApiTests
     public async Task Update_persists_and_returns_utc_schedule_with_next_runs()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var update = await client.PutAsJsonAsync("/api/schedule", new ScheduleUpdateRequest(
             true,
@@ -60,7 +60,7 @@ public class ScheduleApiTests
     public async Task Update_wakes_worker_signal()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
         var signal = factory.Services.GetRequiredService<ScheduleChangeSignal>();
 
         var wait = signal.WaitAsync(CancellationToken.None);
@@ -79,7 +79,7 @@ public class ScheduleApiTests
     public async Task Next_runs_are_empty_when_disabled()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var runs = await client.GetFromJsonAsync<ScheduleNextRunsResponse>("/api/schedule/next-runs?count=5");
 
@@ -91,7 +91,7 @@ public class ScheduleApiTests
     public async Task Next_runs_return_bounded_utc_occurrences_when_enabled()
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         await client.PutAsJsonAsync("/api/schedule", new ScheduleUpdateRequest(
             true,
@@ -112,7 +112,7 @@ public class ScheduleApiTests
     public async Task Update_rejects_invalid_cron(string cronExpression)
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.PutAsJsonAsync("/api/schedule", new ScheduleUpdateRequest(
             true,
@@ -129,7 +129,7 @@ public class ScheduleApiTests
     public async Task Update_rejects_invalid_timezone(string timezone)
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.PutAsJsonAsync("/api/schedule", new ScheduleUpdateRequest(
             true,
@@ -147,7 +147,7 @@ public class ScheduleApiTests
     public async Task Next_runs_reject_invalid_count(string query)
     {
         await using var factory = new WanetraApiFactory();
-        var client = factory.CreateClient();
+        var client = factory.CreateApiClient();
 
         var response = await client.GetAsync($"/api/schedule/next-runs{query}");
 
