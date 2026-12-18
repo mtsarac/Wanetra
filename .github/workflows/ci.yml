@@ -40,6 +40,8 @@ jobs:
         with:
           bun-version: '1.4.5'
       - run: bun install --frozen-lockfile
+      - run: bun run generate:api
+      - run: git diff --exit-code -- src/lib/api-schema.ts
       - run: bun run lint
       - run: bun run test
       - run: bun run build

@@ -1,3 +1,7 @@
+import type { components } from './api-schema'
+
+export type ApiSchemas = components['schemas']
+
 export type SpeedTestResult = {
   id: number
   timestamp: string
@@ -66,7 +70,7 @@ export type AlertRule = {
   updatedAt: string
 }
 
-export type AlertRuleUpdate = Omit<AlertRule, 'id' | 'updatedAt'>
+export type AlertRuleUpdate = ApiSchemas['AlertRuleUpdateRequest']
 export type NotificationDelivery = {
   provider: string
   trigger: 'opened' | 'recovered'
@@ -408,20 +412,21 @@ export const api = {
   getUptime: (range: UptimeRange) => request<Uptime>(`/api/uptime?range=${range}`),
   getAuthStatus: () => request<AuthStatus>('/api/auth/status'),
   setupAuth: (setupCode: string, username: string, password: string) =>
-    postJson<AuthStatus>('/api/auth/setup', { setupCode, username, password }),
+    postJson<AuthStatus>('/api/auth/setup', { setupCode, username, password } satisfies ApiSchemas['SetupRequest']),
   login: (username: string, password: string) =>
-    postJson<AuthStatus>('/api/auth/login', { username, password }),
+    postJson<AuthStatus>('/api/auth/login', { username, password } satisfies ApiSchemas['LoginRequest']),
   logout: () => postJson<void>('/api/auth/logout'),
   changePassword: (currentPassword: string, newPassword: string) =>
-    postJson<void>('/api/auth/change-password', { currentPassword, newPassword }),
-  disableAuth: (password: string) => postJson<void>('/api/auth/disable', { password }),
+    postJson<void>('/api/auth/change-password', { currentPassword, newPassword } satisfies ApiSchemas['ChangePasswordRequest']),
+  disableAuth: (password: string) =>
+    postJson<void>('/api/auth/disable', { password } satisfies ApiSchemas['DisableAuthRequest']),
   enableAuth: () => postJson<void>('/api/auth/enable'),
   createMetricsToken: () => postJson<{ token: string }>('/api/auth/metrics-token'),
   revokeMetricsToken: () => request<void>('/api/auth/metrics-token', { method: 'DELETE' }),
   getLatest,
   getStatus: () => request<SpeedTestStatus>('/api/speedtests/status'),
   getSchedule: () => request<Schedule>('/api/schedule'),
-  updateSchedule: (schedule: Pick<Schedule, 'enabled' | 'cronExpression' | 'timezone'>) =>
+  updateSchedule: (schedule: ApiSchemas['ScheduleUpdateRequest']) =>
     request<Schedule>('/api/schedule', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -456,7 +461,7 @@ export const api = {
   getDegradationEvents: (count = 20) => request<DegradationEvent[]>(`/api/alerts/events?count=${count}`),
   runSpeedTest: () => request<{ status: string }>('/api/speedtests/run', { method: 'POST' }),
   getNotifications: () => request<NotificationConfigurationList>('/api/notifications'),
-  saveNotifications: (configurations: { provider: string; enabled: boolean; configurationJson: string }[]) =>
+  saveNotifications: (configurations: ApiSchemas['NotificationConfigurationUpdateRequest'][]) =>
     request<NotificationConfigurationList>('/api/notifications', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
