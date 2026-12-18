@@ -23,6 +23,9 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
       - run: dotnet restore Wanetra.slnx --locked-mode
       - run: dotnet format Wanetra.slnx --verify-no-changes --no-restore
       - run: dotnet build Wanetra.slnx --configuration Release --no-restore
@@ -31,6 +34,7 @@ jobs:
       - name: Coverage summary
         if: ${{ !cancelled() }}
         run: |
+          set -o pipefail
           {
             echo '## Backend coverage'
             echo
@@ -39,7 +43,7 @@ jobs:
 
           paths = glob.glob(os.path.join(sys.argv[1], '**', 'coverage.cobertura.xml'), recursive=True)
           if not paths:
-              print('No coverage report found.')
+              print('::warning::No coverage report found.')
               raise SystemExit
           print('| Assembly | Lines | Branches |')
           print('| --- | ---: | ---: |')
@@ -50,7 +54,7 @@ jobs:
                   branches = float(package.get('branch-rate'))
                   print(f'| {package.get("name")} | {lines:.1%} | {branches:.1%} |')
           PY
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   frontend:
     timeout-minutes: 15
@@ -68,9 +72,11 @@ jobs:
       - run: bun run lint
       - name: Test
         run: bun run test --coverage
+      - run: bun run build
       - name: Coverage summary
         if: ${{ !cancelled() }}
         run: |
+          set -o pipefail
           {
             echo '## Frontend coverage'
             echo
@@ -79,10 +85,9 @@ jobs:
               echo '| --- | ---: | ---: | ---: |'
               jq -r '.total | to_entries[] | select(.key != "branchesTrue") | "| \(.key) | \(.value.covered) | \(.value.total) | \(.value.pct)% |"' coverage/coverage-summary.json
             else
-              echo 'No coverage report found.'
+              echo '::warning::No coverage report found.'
             fi
-          } >> "$GITHUB_STEP_SUMMARY"
-      - run: bun run build
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   dockerfile:
     timeout-minutes: 5
