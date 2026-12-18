@@ -669,6 +669,111 @@ public class NotificationSecretKeyLossTests
         }
     }
 
+    [Fact]
+    public async Task A_normal_save_with_a_readable_key_ring_keeps_stored_ciphertext_unchanged()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var keysPath = Path.Combine(dataPath, "keys");
+        try
+        {
+            string ciphertext;
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                db.NotificationConfigurations.Add(NewConfiguration(
+                    """{"serverUrl":"https://ntfy.sh","topic":"wanetra","password":"private-password"}"""));
+                await db.SaveChangesAsync();
+                await provider.MigrateNotificationSecretsAsync();
+                ciphertext = (await db.NotificationConfigurations.AsNoTracking().SingleAsync()).ConfigurationJson;
+            }
+
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var service = scope.ServiceProvider.GetRequiredService<NotificationConfigurationService>();
+                await service.SaveAsync(
+                [
+                    ("ntfy", true, """{"serverUrl":"https://ntfy.sh","topic":"wanetra","priority":"high","password":""}""")
+                ], CancellationToken.None);
+
+                var row = await scope.ServiceProvider.GetRequiredService<WanetraDbContext>()
+                    .NotificationConfigurations.AsNoTracking().SingleAsync();
+                using var document = JsonDocument.Parse(row.ConfigurationJson);
+                Assert.Equal(
+                    JsonDocument.Parse(ciphertext).RootElement.GetProperty("password").GetString(),
+                    document.RootElement.GetProperty("password").GetString());
+                Assert.DoesNotContain("private-password", row.ConfigurationJson);
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Saving_with_mixed_keys_agrees_between_the_save_response_and_a_fresh_read()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var originalKeys = Path.Combine(dataPath, "keys-original");
+        var replacedKeys = Path.Combine(dataPath, "keys-replaced");
+        try
+        {
+            using (var provider = BuildProvider(databasePath, originalKeys))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                db.NotificationConfigurations.Add(NewConfiguration(
+                    """{"serverUrl":"https://ntfy.sh","topic":"t","password":"old-password"}"""));
+                await db.SaveChangesAsync();
+                await provider.MigrateNotificationSecretsAsync();
+            }
+
+            using (var provider = BuildProvider(databasePath, replacedKeys))
+            {
+                await provider.MigrateNotificationSecretsAsync();
+                await using var scope = provider.CreateAsyncScope();
+                var service = scope.ServiceProvider.GetRequiredService<NotificationConfigurationService>();
+                await service.SaveAsync(
+                [
+                    ("ntfy", true, """{"serverUrl":"https://ntfy.sh","topic":"t","password":"","token":"mixed-token"}""")
+                ], CancellationToken.None);
+            }
+
+            using (var provider = BuildProvider(databasePath, replacedKeys))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var service = scope.ServiceProvider.GetRequiredService<NotificationConfigurationService>();
+                var saved = await service.SaveAsync(
+                [
+                    ("ntfy", true, """{"serverUrl":"https://ntfy.sh","topic":"t","password":"new-password","token":""}""")
+                ], CancellationToken.None);
+                var fresh = Assert.Single(await scope.ServiceProvider
+                    .GetRequiredService<INotificationConfigurationRepository>()
+                    .ListAsync(CancellationToken.None));
+
+                Assert.Equal(fresh.SecretsUnreadable, Assert.Single(saved).SecretsUnreadable);
+                Assert.False(fresh.SecretsUnreadable);
+                using var document = JsonDocument.Parse(fresh.ConfigurationJson);
+                Assert.Equal("new-password", document.RootElement.GetProperty("password").GetString());
+                Assert.Equal("mixed-token", document.RootElement.GetProperty("token").GetString());
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
     private static string NewTempPath() =>
         Path.Combine(Path.GetTempPath(), $"wanetra-keyloss-tests-{Guid.NewGuid():N}");
 }

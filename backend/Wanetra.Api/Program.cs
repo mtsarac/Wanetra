@@ -77,6 +77,13 @@ builder.Services.AddOpenApi(options =>
                 : JsonSchemaType.String;
         }
 
+        if (context.JsonPropertyInfo is null
+            && context.JsonTypeInfo.Type == typeof(NotificationConfigurationUpdateRequest))
+        {
+            schema.Description =
+                "Updates one notification channel. Blank or omitted secret fields (ntfy password and token, webhook headers) keep the stored value byte-for-byte; an explicit nonblank value replaces it, and webhook headers are replaced as a whole object, so submit every header you want to keep.";
+        }
+
         if (context.ParameterDescription is null
             && schema.Type is { } type
             && (type & (JsonSchemaType.Integer | JsonSchemaType.Number)) != 0

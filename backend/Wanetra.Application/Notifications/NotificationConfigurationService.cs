@@ -60,7 +60,6 @@ public sealed class NotificationConfigurationService(
                 Provider = configuration.Provider,
                 Enabled = configuration.Enabled,
                 ConfigurationJson = json,
-                SecretsUnreadable = retainedSecretPaths.Count > 0,
                 RetainedSecretPaths = retainedSecretPaths,
                 CreatedAt = existing?.CreatedAt ?? now,
                 UpdatedAt = now,
@@ -68,7 +67,7 @@ public sealed class NotificationConfigurationService(
         }
 
         await repository.SaveAsync(prepared, cancellationToken);
-        return prepared;
+        return await repository.ListAsync(cancellationToken);
     }
 
     public void Validate(string provider, string configurationJson)
@@ -111,9 +110,7 @@ public sealed class NotificationConfigurationService(
         string provider,
         NotificationConfiguration existing,
         string? updateConfigurationJson) =>
-        existing.SecretsUnreadable
-            ? secretProtector.RetainedSecretPaths(provider, existing.ConfigurationJson, updateConfigurationJson)
-            : [];
+        secretProtector.RetainedSecretPaths(provider, existing.ConfigurationJson, updateConfigurationJson);
 
     private static string MergeBlankFields(string storedJson, string updateJson)
     {

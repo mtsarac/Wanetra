@@ -16,27 +16,44 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
     public string Protect(string provider, string configurationJson) =>
         Transform(provider, configurationJson, secretProtector.Protect);
 
-    public string Protect(string provider, string configurationJson, IReadOnlyCollection<string> retainedSecretPaths)
+    public string Protect(
+        string provider,
+        string configurationJson,
+        string? storedConfigurationJson,
+        IReadOnlyCollection<string> retainedSecretPaths)
     {
         if (string.IsNullOrWhiteSpace(configurationJson) || ParseObject(configurationJson) is not { } root)
         {
             return configurationJson;
         }
 
-        if (retainedSecretPaths.Count == 0)
+        if (retainedSecretPaths.Count == 0
+            || string.IsNullOrWhiteSpace(storedConfigurationJson)
+            || ParseObject(storedConfigurationJson) is not { } stored)
         {
             return Transform(provider, configurationJson, secretProtector.Protect);
         }
 
         var retained = new HashSet<string>(retainedSecretPaths, StringComparer.Ordinal);
+        var storedTargets = StoredTargets(provider, stored);
         var changed = false;
         foreach (var target in SecretTargets(provider, root))
         {
             if (target.Owner[target.Name] is not JsonValue value
                 || !value.TryGetValue<string>(out var text)
-                || string.IsNullOrWhiteSpace(text)
-                || retained.Contains(target.Path))
+                || string.IsNullOrWhiteSpace(text))
             {
+                continue;
+            }
+
+            if (retained.Contains(target.Path))
+            {
+                if (storedTargets.TryGetValue(target.Path, out var storedText) && storedText != text)
+                {
+                    target.Owner[target.Name] = storedText;
+                    changed = true;
+                }
+
                 continue;
             }
 
@@ -119,6 +136,20 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
         }
 
         return changed ? root.ToJsonString() : configurationJson;
+    }
+
+    private static Dictionary<string, string> StoredTargets(string provider, JsonObject stored)
+    {
+        var storedTargets = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var target in SecretTargets(provider, stored))
+        {
+            if (target.Owner[target.Name] is JsonValue value && value.TryGetValue<string>(out var text))
+            {
+                storedTargets[target.Path] = text;
+            }
+        }
+
+        return storedTargets;
     }
 
     private static IEnumerable<SecretTarget> SecretTargets(string provider, JsonObject root) =>

@@ -122,7 +122,7 @@ export default function NotificationsPanel() {
         </div>
         {secretsUnreadable && (
           <div className="error" role="alert">
-            Stored secrets cannot be decrypted, so notifications will not be sent until you re-enter them and save.
+            Stored secrets cannot be decrypted, so notifications will not be sent until you re-enter them and save. Restoring the original key ring makes them readable again without re-entering anything.
           </div>
         )}
         {message && (
