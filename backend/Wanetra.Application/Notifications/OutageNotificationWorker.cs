@@ -11,33 +11,49 @@ public sealed class OutageNotificationWorker(
     IServiceScopeFactory scopeFactory,
     ILogger<OutageNotificationWorker> logger) : BackgroundService
 {
-    protected override Task ExecuteAsync(CancellationToken stoppingToken) => DrainAsync();
+    private readonly CancellationTokenSource deadline = new();
 
-    public async Task DrainAsync()
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        while (await notifications.Reader.WaitToReadAsync(CancellationToken.None))
+        try
         {
-            while (notifications.Reader.TryRead(out var transition))
+            while (await notifications.Reader.WaitToReadAsync(deadline.Token))
             {
-                await DispatchAsync(transition);
+                while (notifications.Reader.TryRead(out var transition))
+                {
+                    if (deadline.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    await DispatchAsync(transition, deadline.Token);
+                }
             }
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
         }
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
+        using var registration = cancellationToken.Register(deadline.Cancel);
         notifications.Writer.TryComplete();
         await base.StopAsync(cancellationToken);
     }
 
-    private async Task DispatchAsync(OutageTransition transition)
+    private async Task DispatchAsync(OutageTransition transition, CancellationToken cancellationToken)
     {
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             await scope.ServiceProvider
                 .GetRequiredService<NotificationDispatcher>()
-                .DispatchOutageAsync(transition.Trigger, transition.OutageId, CancellationToken.None);
+                .DispatchOutageAsync(transition.Trigger, transition.OutageId, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Outage notification dispatch cancelled during shutdown; the retry worker will try again");
         }
         catch (Exception exception)
         {

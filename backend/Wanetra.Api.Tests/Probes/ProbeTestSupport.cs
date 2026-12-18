@@ -47,17 +47,29 @@ internal sealed class RecordingProvider : INotificationProvider
 
     public bool Failing { get; set; }
 
+    public TaskCompletionSource? Gate { get; set; }
+
+    public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public int Attempts { get; private set; }
+
     public List<NotificationMessage> Sent { get; } = [];
 
-    public Task SendAsync(NotificationMessage message, string configurationJson, CancellationToken cancellationToken)
+    public async Task SendAsync(NotificationMessage message, string configurationJson, CancellationToken cancellationToken)
     {
+        Attempts++;
+        Entered.TrySetResult();
+        if (Gate is not null)
+        {
+            await Gate.Task.WaitAsync(cancellationToken);
+        }
+
         if (Failing)
         {
             throw new HttpRequestException("offline");
         }
 
         Sent.Add(message);
-        return Task.CompletedTask;
     }
 }
 
