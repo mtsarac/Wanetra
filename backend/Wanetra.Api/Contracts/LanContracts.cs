@@ -38,7 +38,7 @@ public sealed record DeviceResponse(
         device.LastStateChangeAt);
 }
 
-public sealed record DeviceUpdateRequest(string? Name, bool? Known, bool? Watch);
+public sealed record DeviceUpdateRequest(string? Name = null, bool? Known = null, bool? Watch = null);
 
 public sealed record DeviceEventResponse(long Id, long DeviceId, DateTime Timestamp, string Type, string? Detail)
 {
@@ -87,3 +87,5 @@ public sealed record LanStatusResponse(
 }
 
 public sealed record MarkKnownResponse(int Updated);
+
+public sealed record LanScanResponse(string Status);

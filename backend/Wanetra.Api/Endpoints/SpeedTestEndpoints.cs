@@ -13,11 +13,31 @@ public static class SpeedTestEndpoints
     {
         var speedTests = endpoints.MapGroup("/api/speedtests");
 
-        speedTests.MapPost("/run", Run);
-        speedTests.MapGet("/status", GetStatus);
-        speedTests.MapGet("/latest", GetLatest);
-        speedTests.MapGet("/{id:long}", GetById);
-        speedTests.MapGet("", GetHistory);
+        speedTests.MapPost("/run", Run)
+            .Produces<SpeedTestRunResponse>(StatusCodes.Status202Accepted)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces<ApiError>(StatusCodes.Status409Conflict)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
+        speedTests.MapGet("/status", GetStatus)
+            .Produces<SpeedTestStatusResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
+        speedTests.MapGet("/latest", GetLatest)
+            .Produces<SpeedTestResultResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
+        speedTests.MapGet("/{id:long}", GetById)
+            .Produces<SpeedTestResultResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
+        speedTests.MapGet("", GetHistory)
+            .Produces<SpeedTestHistoryResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         return endpoints;
     }

@@ -344,6 +344,8 @@ bun run build
 bun run dev
 ```
 
+API types in `frontend/src/lib/api-schema.ts` are generated from the checked-in `openapi/v1.json`. After changing an endpoint, run `scripts/export-openapi.sh` (it starts the API and writes the document), then `bun run generate:api` in `frontend`, and commit both files. `bun run check:api` fails when the generated file is stale, and the backend test suite fails when `openapi/v1.json` no longer matches the API.
+
 The backend is an ASP.NET Core minimal API with Entity Framework Core on SQLite. The frontend is React with TypeScript, Vite, Tailwind CSS and shadcn/ui. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and [docs/RELEASING.md](docs/RELEASING.md) for how releases are cut.
 
 ## License

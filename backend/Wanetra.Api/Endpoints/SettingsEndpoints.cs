@@ -15,7 +15,9 @@ public static class SettingsEndpoints
         {
             var settings = service.GetAll();
             return Results.Ok(ToResponse(settings));
-        });
+        }).Produces<SettingsListResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         group.MapPut("", async (
             UpdateSettingsRequest? request,
@@ -29,7 +31,13 @@ public static class SettingsEndpoints
 
             var updated = await service.UpdateAsync(request.Values, cancellationToken);
             return Results.Ok(ToResponse(updated));
-        }).AddEndpointFilter<ApiExceptionFilter>();
+        }).Produces<SettingsListResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status409Conflict)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError)
+            .AddEndpointFilter<ApiExceptionFilter>();
 
         return endpoints;
     }

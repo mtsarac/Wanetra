@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Diagnostics;
 using Wanetra.Application.Startup;
 using Wanetra.Application.Lan;
@@ -61,7 +62,106 @@ builder.Services.AddInfrastructure(dataPath);
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<WanetraDbContext>("database", tags: ["ready"]);
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddSchemaTransformer((schema, context, _) =>
+    {
+        if (context.JsonTypeInfo.Type == typeof(string) && schema.Type is null)
+        {
+            schema.Type = context.JsonPropertyInfo is { IsGetNullable: true }
+                ? JsonSchemaType.String | JsonSchemaType.Null
+                : JsonSchemaType.String;
+        }
+
+        if (context.ParameterDescription is null
+            && schema.Type is { } type
+            && (type & (JsonSchemaType.Integer | JsonSchemaType.Number)) != 0
+            && (type & JsonSchemaType.String) != 0)
+        {
+            schema.Type = type & ~JsonSchemaType.String;
+            schema.Pattern = null;
+        }
+
+        return Task.CompletedTask;
+    });
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        foreach (var (path, pathItem) in document.Paths ?? [])
+        {
+            foreach (var (method, operation) in pathItem.Operations ?? [])
+            {
+                if (operation.Responses is not { } responses)
+                {
+                    continue;
+                }
+
+                var isMutation = path.StartsWith("/api", StringComparison.Ordinal)
+                    && !HttpMethods.IsGet(method.Method)
+                    && !HttpMethods.IsHead(method.Method)
+                    && !HttpMethods.IsOptions(method.Method);
+                if (isMutation)
+                {
+                    operation.Parameters ??= [];
+                    if (!operation.Parameters.Any(parameter =>
+                        string.Equals(parameter.Name, AuthMiddleware.CsrfHeader, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        operation.Parameters.Add(new OpenApiParameter
+                        {
+                            Name = AuthMiddleware.CsrfHeader,
+                            In = ParameterLocation.Header,
+                            Required = true,
+                            Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                        });
+                    }
+
+                    if (!responses.ContainsKey("403"))
+                    {
+                        responses["403"] = new OpenApiResponse
+                        {
+                            Description = "Forbidden. State-changing requests must send the X-Wanetra-Request header.",
+                            Content = new Dictionary<string, OpenApiMediaType>
+                            {
+                                ["application/json"] = new OpenApiMediaType
+                                {
+                                    Schema = new OpenApiSchemaReference("ApiError", document),
+                                },
+                            },
+                        };
+                    }
+                }
+
+                var hasRequestBody = operation.RequestBody is not null;
+                if (hasRequestBody && !responses.ContainsKey("415"))
+                {
+                    responses["415"] = new OpenApiResponse
+                    {
+                        Description = "Unsupported Media Type. Send the body as application/json.",
+                    };
+                }
+
+                if (!hasRequestBody && (operation.Parameters?.Count ?? 0) == 0)
+                {
+                    continue;
+                }
+
+                if (!responses.TryGetValue("400", out var badRequest))
+                {
+                    responses["400"] = new OpenApiResponse
+                    {
+                        Description = "Bad Request. The body is empty when the request cannot be bound.",
+                    };
+                }
+                else if (badRequest is OpenApiResponse { Content.Count: > 0 } response)
+                {
+                    response.Description =
+                        "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.";
+                }
+            }
+        }
+
+        return Task.CompletedTask;
+    });
+});
 
 var app = builder.Build();
 app.Use(async (context, next) =>

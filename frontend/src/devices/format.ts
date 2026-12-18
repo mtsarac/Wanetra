@@ -38,5 +38,6 @@ export function describeEvent(event: DeviceEvent): string {
     case 'online': return `Back online${event.detail ? ` at ${event.detail}` : ''}`
     case 'offline': return 'Stopped answering'
     case 'ipChanged': return `Address changed: ${event.detail ?? ''}`
+    default: return event.type
   }
 }

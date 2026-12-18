@@ -21,12 +21,12 @@ public sealed record AuthStatusResponse(
         status.MetricsTokenConfigured);
 }
 
-public sealed record SetupRequest(string? SetupCode, string? Username, string? Password);
+public sealed record SetupRequest(string? SetupCode = null, string? Username = null, string? Password = null);
 
-public sealed record LoginRequest(string? Username, string? Password);
+public sealed record LoginRequest(string? Username = null, string? Password = null);
 
-public sealed record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+public sealed record ChangePasswordRequest(string? CurrentPassword = null, string? NewPassword = null);
 
-public sealed record DisableAuthRequest(string? Password);
+public sealed record DisableAuthRequest(string? Password = null);
 
 public sealed record MetricsTokenResponse(string Token);
