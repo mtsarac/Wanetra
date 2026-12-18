@@ -8,7 +8,7 @@ public static class NotificationEndpoints
 {
     public static IEndpointRouteBuilder MapNotificationEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var notifications = endpoints.MapGroup("/api/notifications").AddEndpointFilter<ApiExceptionFilter>();
+        var notifications = endpoints.MapGroup("/api/notifications");
 
         notifications.MapGet("", async (
             NotificationConfigurationService service,
@@ -30,7 +30,7 @@ public static class NotificationEndpoints
                 cancellationToken);
 
             return Results.Ok(NotificationConfigurationListResponse.From(saved));
-        });
+        }).AddEndpointFilter<ApiExceptionFilter>();
 
         notifications.MapPost("/test", async (
             NotificationTestRequest request,
@@ -65,7 +65,7 @@ public static class NotificationEndpoints
             await dispatcher.SendTestAsync(provider, configurationJson, cancellationToken);
 
             return Results.Ok();
-        });
+        }).AddEndpointFilter<ApiExceptionFilter>();
 
         return endpoints;
     }

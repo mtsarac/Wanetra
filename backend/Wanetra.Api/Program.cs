@@ -67,7 +67,12 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 app.Use(async (context, next) =>
 {
-    context.Response.Headers[ApiHeaders.RequestId] = context.TraceIdentifier;
+    var requestId = context.TraceIdentifier;
+    context.Response.OnStarting(() =>
+    {
+        context.Response.Headers[ApiHeaders.RequestId] = requestId;
+        return Task.CompletedTask;
+    });
     await next(context);
 });
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
@@ -77,7 +82,7 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     context.RequestServices.GetRequiredService<ILogger<Program>>()
         .LogError(exception, "Unhandled exception for request {RequestId}", requestId);
     context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-    context.Response.Headers[ApiHeaders.RequestId] = requestId;
+
     await context.Response.WriteAsJsonAsync(new ApiError("internal_error", "An unexpected error occurred."));
 }));
 

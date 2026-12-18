@@ -9,7 +9,7 @@ public static class SettingsEndpoints
     // Single /api/settings group: future authorization seam
     public static IEndpointRouteBuilder MapSettingsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/api/settings").AddEndpointFilter<ApiExceptionFilter>();
+        var group = endpoints.MapGroup("/api/settings");
 
         group.MapGet("", (SettingsService service) =>
         {
@@ -29,7 +29,7 @@ public static class SettingsEndpoints
 
             var updated = await service.UpdateAsync(request.Values, cancellationToken);
             return Results.Ok(ToResponse(updated));
-        });
+        }).AddEndpointFilter<ApiExceptionFilter>();
 
         return endpoints;
     }

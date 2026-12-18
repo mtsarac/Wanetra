@@ -10,11 +10,11 @@ public static class ScheduleEndpoints
 
     public static IEndpointRouteBuilder MapScheduleEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var schedule = endpoints.MapGroup("/api/schedule").AddEndpointFilter<ApiExceptionFilter>();
+        var schedule = endpoints.MapGroup("/api/schedule");
 
-        schedule.MapGet("", Get);
-        schedule.MapPut("", Update);
-        schedule.MapGet("/next-runs", GetNextRuns);
+        schedule.MapGet("", Get).AddEndpointFilter<ApiExceptionFilter>();
+        schedule.MapPut("", Update).AddEndpointFilter<ApiExceptionFilter>();
+        schedule.MapGet("/next-runs", GetNextRuns).AddEndpointFilter<ApiExceptionFilter>();
 
         return endpoints;
     }

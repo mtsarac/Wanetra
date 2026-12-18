@@ -20,7 +20,7 @@ public static class ProbeEndpoints
 
     public static IEndpointRouteBuilder MapProbeEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var probes = endpoints.MapGroup("/api/probes").AddEndpointFilter<ApiExceptionFilter>();
+        var probes = endpoints.MapGroup("/api/probes");
 
         probes.MapGet("/targets", async (ProbeTargetService service, CancellationToken cancellationToken) =>
             Results.Ok((await service.ListAsync(cancellationToken)).Select(ProbeTargetResponse.From).ToList()));
@@ -29,16 +29,16 @@ public static class ProbeEndpoints
         {
             var created = await service.CreateAsync(Require(request).ToInput(), cancellationToken);
             return Results.Created($"/api/probes/targets/{created.Id}", ProbeTargetResponse.From(created));
-        });
+        }).AddEndpointFilter<ApiExceptionFilter>();
 
         probes.MapPut("/targets/{id:int}", async (int id, ProbeTargetRequest? request, ProbeTargetService service, CancellationToken cancellationToken) =>
-            Results.Ok(ProbeTargetResponse.From(await service.UpdateAsync(id, Require(request).ToInput(), cancellationToken))));
+            Results.Ok(ProbeTargetResponse.From(await service.UpdateAsync(id, Require(request).ToInput(), cancellationToken)))).AddEndpointFilter<ApiExceptionFilter>();
 
         probes.MapDelete("/targets/{id:int}", async (int id, ProbeTargetService service, CancellationToken cancellationToken) =>
         {
             await service.DeleteAsync(id, cancellationToken);
             return Results.NoContent();
-        });
+        }).AddEndpointFilter<ApiExceptionFilter>();
 
         probes.MapGet("/status", async (ProbeQueryService query, TimeProvider time, CancellationToken cancellationToken) =>
             Results.Ok(ConnectivityStatusResponse.From(await query.GetStatusAsync(cancellationToken), time.GetUtcNow().UtcDateTime)));
@@ -66,7 +66,7 @@ public static class ProbeEndpoints
             var start = ToUtc(from) ?? end.AddHours(-1);
             return Results.Ok(ProbeSeriesResponse.Create(
                 await query.GetSeriesAsync(targetId.Value, start, end, parsed, cancellationToken)));
-        });
+        }).AddEndpointFilter<ApiExceptionFilter>();
 
         endpoints.MapGet("/api/outages", async (
             int? count,

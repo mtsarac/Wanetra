@@ -33,7 +33,7 @@ public static class LanEndpoints
         endpoints.MapGet("/api/lan/events", async (int? count, DeviceService service, CancellationToken cancellationToken) =>
             Results.Ok((await service.GetEventsAsync(null, Clamp(count), cancellationToken)).Select(DeviceEventResponse.From).ToList()));
 
-        var devices = endpoints.MapGroup("/api/devices").AddEndpointFilter<ApiExceptionFilter>();
+        var devices = endpoints.MapGroup("/api/devices");
 
         devices.MapGet("", async (DeviceService service, CancellationToken cancellationToken) =>
             Results.Ok((await service.ListAsync(cancellationToken)).Select(DeviceResponse.From).ToList()));
@@ -42,7 +42,8 @@ public static class LanEndpoints
             Results.Ok(new MarkKnownResponse(await service.MarkAllKnownAsync(cancellationToken))));
 
         devices.MapGet("/{id:long}", async (long id, DeviceService service, CancellationToken cancellationToken) =>
-            Results.Ok(DeviceResponse.From(await service.GetAsync(id, cancellationToken))));
+            Results.Ok(DeviceResponse.From(await service.GetAsync(id, cancellationToken))))
+            .AddEndpointFilter<ApiExceptionFilter>();
 
         devices.MapPut("/{id:long}", async (long id, DeviceUpdateRequest? request, DeviceService service, CancellationToken cancellationToken) =>
         {
@@ -57,16 +58,17 @@ public static class LanEndpoints
                 new DeviceUpdate(request.Name ?? current.Name, request.Known ?? current.Known, request.Watch ?? current.Watch),
                 cancellationToken);
             return Results.Ok(DeviceResponse.From(updated));
-        });
+        }).AddEndpointFilter<ApiExceptionFilter>();
 
         devices.MapDelete("/{id:long}", async (long id, DeviceService service, CancellationToken cancellationToken) =>
         {
             await service.DeleteAsync(id, cancellationToken);
             return Results.NoContent();
-        });
+        }).AddEndpointFilter<ApiExceptionFilter>();
 
         devices.MapGet("/{id:long}/events", async (long id, int? count, DeviceService service, CancellationToken cancellationToken) =>
-            Results.Ok((await service.GetEventsAsync(id, Clamp(count), cancellationToken)).Select(DeviceEventResponse.From).ToList()));
+            Results.Ok((await service.GetEventsAsync(id, Clamp(count), cancellationToken)).Select(DeviceEventResponse.From).ToList()))
+            .AddEndpointFilter<ApiExceptionFilter>();
 
         return endpoints;
     }

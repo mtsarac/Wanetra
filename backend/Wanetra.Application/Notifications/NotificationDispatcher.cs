@@ -115,7 +115,7 @@ public sealed class NotificationDispatcher(
         {
             await provider.SendAsync(NotificationMessageBuilder.Test(provider.Name), configurationJson, cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (exception is not ArgumentException)
         {
             throw new NotificationDeliveryException("Test notification failed.", exception);
         }
