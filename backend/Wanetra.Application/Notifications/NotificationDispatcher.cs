@@ -233,6 +233,14 @@ public sealed class NotificationDispatcher(
             return;
         }
 
+        if (configuration.SecretsUnreadable)
+        {
+            Skip(delivery, "notification secrets unreadable");
+            UpdateSentFlags(notifiable);
+            await alertRepository.SaveChangesAsync(cancellationToken);
+            return;
+        }
+
         var provider = providers.FirstOrDefault(candidate =>
             string.Equals(candidate.Name, delivery.Provider, StringComparison.OrdinalIgnoreCase));
         if (provider is null)

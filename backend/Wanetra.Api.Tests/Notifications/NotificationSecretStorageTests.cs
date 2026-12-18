@@ -66,8 +66,9 @@ public class NotificationSecretStorageTests
     }
 
     [Fact]
-    public async Task Undecryptable_secrets_do_not_block_reading_or_saving()
+    public async Task Unreadable_secrets_are_surfaced_kept_on_unrelated_save_and_replaced_explicitly()
     {
+        const string ciphertext = "enc:v1:not-a-valid-payload";
         await using var factory = new WanetraApiFactory();
         var client = factory.CreateApiClient();
         using (var scope = factory.Services.CreateScope())
@@ -78,7 +79,7 @@ public class NotificationSecretStorageTests
                 Provider = "ntfy",
                 Enabled = true,
                 ConfigurationJson =
-                    """{"serverUrl":"https://ntfy.sh","topic":"wanetra","password":"enc:v1:not-a-valid-payload"}""",
+                    $$"""{"serverUrl":"https://ntfy.sh","topic":"wanetra","password":"{{ciphertext}}"}""",
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow,
             });
@@ -88,21 +89,37 @@ public class NotificationSecretStorageTests
         var list = await client.GetFromJsonAsync<NotificationConfigurationListResponse>("/api/notifications");
         var ntfy = Assert.Single(list!.Configurations);
         Assert.Equal("https://ntfy.sh", ntfy.ServerUrl);
-        Assert.False(ntfy.HasCredentials);
+        Assert.True(ntfy.HasCredentials);
+        Assert.True(ntfy.SecretsUnreadable);
 
-        var update = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
-            [new NotificationConfigurationUpdateRequest(
-                "ntfy",
-                true,
-                """{"serverUrl":"","topic":"","password":"new-password"}""")]));
-        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+        var test = await client.PostAsJsonAsync(
+            "/api/notifications/test",
+            new NotificationTestRequest(ntfy.Id, null, null));
+        Assert.Equal(HttpStatusCode.BadRequest, test.StatusCode);
+        Assert.Equal("secrets_unreadable", (await test.Content.ReadFromJsonAsync<ApiError>())!.Code);
+
+        var unrelated = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
+            [new NotificationConfigurationUpdateRequest("ntfy", true, """{"serverUrl":"","topic":"","priority":"high"}""")]));
+        Assert.Equal(HttpStatusCode.OK, unrelated.StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+            var stored = await db.NotificationConfigurations.AsNoTracking().SingleAsync();
+            Assert.Contains(ciphertext, stored.ConfigurationJson);
+        }
+
+        var replacement = await client.PutAsJsonAsync("/api/notifications", new NotificationConfigurationUpdateListRequest(
+            [new NotificationConfigurationUpdateRequest("ntfy", true, """{"serverUrl":"","topic":"","password":"new-password"}""")]));
+        Assert.Equal(HttpStatusCode.OK, replacement.StatusCode);
 
         using (var scope = factory.Services.CreateScope())
         {
             var stored = await scope.ServiceProvider
                 .GetRequiredService<INotificationConfigurationRepository>()
                 .ListAsync(CancellationToken.None);
-            using var document = JsonDocument.Parse(stored.Single().ConfigurationJson);
+            var configuration = Assert.Single(stored);
+            Assert.False(configuration.SecretsUnreadable);
+            using var document = JsonDocument.Parse(configuration.ConfigurationJson);
             Assert.Equal("new-password", document.RootElement.GetProperty("password").GetString());
         }
     }

@@ -6,7 +6,6 @@ namespace Wanetra.Api.Secrets;
 
 public sealed class DataProtectionSecretProtector : ISecretProtector
 {
-    private const string Prefix = "enc:v1:";
     private const string Purpose = "Wanetra.NotificationSecrets.v1";
     private readonly IDataProtector protector;
 
@@ -15,10 +14,11 @@ public sealed class DataProtectionSecretProtector : ISecretProtector
         protector = provider.CreateProtector(Purpose);
     }
 
-    public bool IsProtected(string value) => value.StartsWith(Prefix, StringComparison.Ordinal);
+    public bool IsProtected(string value) =>
+        value.StartsWith(NotificationSecretFormat.ProtectedPrefix, StringComparison.Ordinal);
 
     public string Protect(string plaintext) =>
-        Prefix + protector.Protect(plaintext);
+        NotificationSecretFormat.ProtectedPrefix + protector.Protect(plaintext);
 
     public string Unprotect(string protectedValue)
     {
@@ -29,7 +29,7 @@ public sealed class DataProtectionSecretProtector : ISecretProtector
 
         try
         {
-            return protector.Unprotect(protectedValue[Prefix.Length..]);
+            return protector.Unprotect(protectedValue[NotificationSecretFormat.ProtectedPrefix.Length..]);
         }
         catch (Exception exception) when (exception is CryptographicException or FormatException)
         {

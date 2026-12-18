@@ -34,9 +34,10 @@ internal sealed class NotificationConfigurationRepository(
         {
             logger.LogError(
                 exception,
-                "Notification secrets for {Provider} could not be decrypted. Clear and enter them again.",
+                "Notification secrets for {Provider} could not be decrypted. The Data Protection key ring may be missing or was replaced.",
                 configuration.Provider);
-            return secretProtector.Clear(configuration.Provider, configuration.ConfigurationJson);
+            configuration.SecretsUnreadable = true;
+            return configuration.ConfigurationJson;
         }
     }
 

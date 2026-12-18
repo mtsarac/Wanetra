@@ -63,20 +63,7 @@ public class DataProtectionSetupTests
             var certificatePath = Path.Combine(dataPath, "keys.pfx");
             const string password = "test-password";
             Directory.CreateDirectory(dataPath);
-            using (var rsa = RSA.Create(2048))
-            {
-                var request = new CertificateRequest(
-                    "CN=wanetra-test",
-                    rsa,
-                    HashAlgorithmName.SHA256,
-                    RSASignaturePadding.Pkcs1);
-                request.CertificateExtensions.Add(
-                    new X509KeyUsageExtension(X509KeyUsageFlags.KeyEncipherment, critical: false));
-                using var certificate = request.CreateSelfSigned(
-                    DateTimeOffset.UtcNow.AddDays(-1),
-                    DateTimeOffset.UtcNow.AddDays(1));
-                File.WriteAllBytes(certificatePath, certificate.Export(X509ContentType.Pfx, password));
-            }
+            CreateCertificate(certificatePath, password);
 
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?>
@@ -106,6 +93,69 @@ public class DataProtectionSetupTests
         {
             Directory.Delete(dataPath, recursive: true);
         }
+    }
+
+    [Fact]
+    public void Previous_certificate_keeps_old_keys_readable_during_rotation()
+    {
+        var dataPath = NewTempPath();
+        try
+        {
+            Directory.CreateDirectory(dataPath);
+            var oldCertificatePath = Path.Combine(dataPath, "old.pfx");
+            var newCertificatePath = Path.Combine(dataPath, "new.pfx");
+            CreateCertificate(oldCertificatePath, "old-password");
+            CreateCertificate(newCertificatePath, "new-password");
+
+            var originalConfiguration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [DataProtectionSetup.CertificatePathVariable] = oldCertificatePath,
+                    [DataProtectionSetup.CertificatePasswordVariable] = "old-password",
+                })
+                .Build();
+
+            string protectedValue;
+            using (var provider = BuildProvider(dataPath, originalConfiguration))
+            {
+                protectedValue = provider.GetRequiredService<ISecretProtector>().Protect("secret-value");
+            }
+
+            var rotatedConfiguration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [DataProtectionSetup.CertificatePathVariable] = newCertificatePath,
+                    [DataProtectionSetup.CertificatePasswordVariable] = "new-password",
+                    [DataProtectionSetup.PreviousCertificatePathVariable] = oldCertificatePath,
+                    [DataProtectionSetup.PreviousCertificatePasswordVariable] = "old-password",
+                })
+                .Build();
+
+            using (var provider = BuildProvider(dataPath, rotatedConfiguration))
+            {
+                Assert.Equal("secret-value", provider.GetRequiredService<ISecretProtector>().Unprotect(protectedValue));
+            }
+        }
+        finally
+        {
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    private static void CreateCertificate(string path, string password)
+    {
+        using var rsa = RSA.Create(2048);
+        var request = new CertificateRequest(
+            "CN=wanetra-test",
+            rsa,
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(
+            new X509KeyUsageExtension(X509KeyUsageFlags.KeyEncipherment, critical: false));
+        using var certificate = request.CreateSelfSigned(
+            DateTimeOffset.UtcNow.AddDays(-1),
+            DateTimeOffset.UtcNow.AddDays(1));
+        File.WriteAllBytes(path, certificate.Export(X509ContentType.Pfx, password));
     }
 
     private static ServiceProvider BuildProvider(string dataPath, IConfiguration? configuration)

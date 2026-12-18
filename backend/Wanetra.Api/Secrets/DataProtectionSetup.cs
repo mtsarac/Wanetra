@@ -8,6 +8,8 @@ public static class DataProtectionSetup
 {
     public const string CertificatePathVariable = "WANETRA_DATA_PROTECTION_CERTIFICATE";
     public const string CertificatePasswordVariable = "WANETRA_DATA_PROTECTION_CERTIFICATE_PASSWORD";
+    public const string PreviousCertificatePathVariable = "WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS";
+    public const string PreviousCertificatePasswordVariable = "WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS_PASSWORD";
 
     public static IServiceCollection AddWanetraDataProtection(
         this IServiceCollection services,
@@ -18,16 +20,35 @@ public static class DataProtectionSetup
             .SetApplicationName("Wanetra")
             .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataPath, "keys")));
 
-        var certificatePath = configuration[CertificatePathVariable];
-        if (!string.IsNullOrWhiteSpace(certificatePath))
+        var certificate = LoadCertificate(
+            configuration,
+            CertificatePathVariable,
+            CertificatePasswordVariable);
+        if (certificate is not null)
         {
-            var certificate = X509CertificateLoader.LoadPkcs12FromFile(
-                certificatePath,
-                configuration[CertificatePasswordVariable]);
             dataProtection.ProtectKeysWithCertificate(certificate);
+            var previous = LoadCertificate(
+                configuration,
+                PreviousCertificatePathVariable,
+                PreviousCertificatePasswordVariable);
+            if (previous is not null)
+            {
+                dataProtection.UnprotectKeysWithAnyCertificate(certificate, previous);
+            }
         }
 
         services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
         return services;
+    }
+
+    private static X509Certificate2? LoadCertificate(
+        IConfiguration configuration,
+        string pathVariable,
+        string passwordVariable)
+    {
+        var path = configuration[pathVariable];
+        return string.IsNullOrWhiteSpace(path)
+            ? null
+            : X509CertificateLoader.LoadPkcs12FromFile(path, configuration[passwordVariable]);
     }
 }

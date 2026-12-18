@@ -1,0 +1,180 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Wanetra.Api.Secrets;
+using Wanetra.Application.Notifications;
+using Wanetra.Domain;
+using Wanetra.Infrastructure.Persistence;
+
+namespace Wanetra.Api.Tests.Notifications;
+
+public class NotificationSecretKeyLossTests
+{
+    [Fact]
+    public async Task Restart_without_the_key_ring_keeps_stored_ciphertext_identical()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var keysPath = Path.Combine(dataPath, "keys");
+        try
+        {
+            string ciphertext;
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                db.NotificationConfigurations.Add(
+                    NewConfiguration("""{"serverUrl":"https://ntfy.sh","topic":"t","password":"private-password"}"""));
+                await db.SaveChangesAsync();
+
+                await provider.MigrateNotificationSecretsAsync();
+
+                ciphertext = (await db.NotificationConfigurations.AsNoTracking().SingleAsync()).ConfigurationJson;
+                Assert.DoesNotContain("private-password", ciphertext);
+            }
+
+            Directory.Delete(keysPath, recursive: true);
+
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await provider.MigrateNotificationSecretsAsync();
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                var stored = await db.NotificationConfigurations.AsNoTracking().SingleAsync();
+                Assert.Equal(ciphertext, stored.ConfigurationJson);
+
+                var configuration = Assert.Single(await scope.ServiceProvider
+                    .GetRequiredService<INotificationConfigurationRepository>()
+                    .ListAsync(CancellationToken.None));
+                Assert.True(configuration.SecretsUnreadable);
+                Assert.Equal(ciphertext, configuration.ConfigurationJson);
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Migration_with_a_replaced_key_ring_keeps_the_old_ciphertext_decryptable()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var originalKeys = Path.Combine(dataPath, "keys-original");
+        var replacedKeys = Path.Combine(dataPath, "keys-replaced");
+        try
+        {
+            string tokenCiphertext;
+            using (var provider = BuildProvider(databasePath, originalKeys))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                tokenCiphertext = scope.ServiceProvider.GetRequiredService<ISecretProtector>().Protect("private-token");
+                db.NotificationConfigurations.Add(NewConfiguration(
+                    $$"""{"serverUrl":"https://ntfy.sh","topic":"t","password":"plain-password","token":"{{tokenCiphertext}}"}"""));
+                await db.SaveChangesAsync();
+            }
+
+            using (var provider = BuildProvider(databasePath, replacedKeys))
+            {
+                await provider.MigrateNotificationSecretsAsync();
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                var stored = await db.NotificationConfigurations.AsNoTracking().SingleAsync();
+                using var document = JsonDocument.Parse(stored.ConfigurationJson);
+                Assert.Equal(tokenCiphertext, document.RootElement.GetProperty("token").GetString());
+                Assert.NotEqual("plain-password", document.RootElement.GetProperty("password").GetString());
+            }
+
+            using (var provider = BuildProvider(databasePath, originalKeys))
+            {
+                Assert.Equal(
+                    "private-token",
+                    provider.GetRequiredService<ISecretProtector>().Unprotect(tokenCiphertext));
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Migration_encrypts_every_webhook_header_value()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var keysPath = Path.Combine(dataPath, "keys");
+        try
+        {
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                db.NotificationConfigurations.Add(NewConfiguration(
+                    """{"url":"https://example.com","headers":{"X-Token":"first","x-token":"second","Authorization":"third"}}""",
+                    "webhook"));
+                await db.SaveChangesAsync();
+
+                await provider.MigrateNotificationSecretsAsync();
+
+                var stored = await db.NotificationConfigurations.AsNoTracking().SingleAsync();
+                Assert.DoesNotContain("\"first\"", stored.ConfigurationJson);
+                Assert.DoesNotContain("\"second\"", stored.ConfigurationJson);
+                Assert.DoesNotContain("\"third\"", stored.ConfigurationJson);
+
+                var configuration = Assert.Single(await scope.ServiceProvider
+                    .GetRequiredService<INotificationConfigurationRepository>()
+                    .ListAsync(CancellationToken.None));
+                using var document = JsonDocument.Parse(configuration.ConfigurationJson);
+                var headers = document.RootElement.GetProperty("headers");
+                Assert.Equal("first", headers.GetProperty("X-Token").GetString());
+                Assert.Equal("second", headers.GetProperty("x-token").GetString());
+                Assert.Equal("third", headers.GetProperty("Authorization").GetString());
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    private static NotificationConfiguration NewConfiguration(string configurationJson, string provider = "ntfy") => new()
+    {
+        Provider = provider,
+        Enabled = true,
+        ConfigurationJson = configurationJson,
+        CreatedAt = DateTime.UtcNow,
+        UpdatedAt = DateTime.UtcNow,
+    };
+
+    private static ServiceProvider BuildProvider(string databasePath, string keysPath)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDbContext<WanetraDbContext>(options => options.UseSqlite($"Data Source={databasePath}"));
+        services.AddScoped<INotificationConfigurationRepository, NotificationConfigurationRepository>();
+        services.AddDataProtection()
+            .PersistKeysToFileSystem(new DirectoryInfo(keysPath))
+            .SetApplicationName("Wanetra.Tests");
+        services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+        services.AddSingleton<NotificationSecretProtector>();
+        return services.BuildServiceProvider();
+    }
+
+    private static string NewTempPath() =>
+        Path.Combine(Path.GetTempPath(), $"wanetra-keyloss-tests-{Guid.NewGuid():N}");
+}

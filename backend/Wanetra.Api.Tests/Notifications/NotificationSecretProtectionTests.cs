@@ -61,17 +61,12 @@ public class NotificationSecretProtectionTests
     }
 
     [Fact]
-    public void Protect_encrypts_a_plain_value_that_only_looks_protected()
+    public void Protect_never_rewraps_a_value_that_looks_protected()
     {
         var protector = CreateProtector();
+        const string json = """{"password":"enc:not-valid"}""";
 
-        var protectedJson = protector.Protect("ntfy", """{"password":"enc:not-valid"}""");
-
-        var value = Parse(protectedJson).GetProperty("password").GetString();
-        Assert.StartsWith(Marker, value);
-        Assert.NotEqual("enc:not-valid", value);
-        var roundTripped = Parse(protector.Unprotect("ntfy", protectedJson));
-        Assert.Equal("enc:not-valid", roundTripped.GetProperty("password").GetString());
+        Assert.Equal(json, protector.Protect("ntfy", json));
     }
 
     [Fact]
@@ -148,5 +143,45 @@ public class NotificationSecretProtectionTests
 
         var root = Parse(protectedJson);
         Assert.StartsWith(Marker, root.GetProperty("Password").GetString());
+    }
+
+    [Fact]
+    public void Protect_encrypts_every_case_insensitive_ntfy_match()
+    {
+        var protector = CreateProtector();
+
+        var protectedJson = protector.Protect(
+            "ntfy",
+            """{"password":"first-password","Password":"second-password","token":"first-token","TOKEN":"second-token"}""");
+
+        var root = Parse(protectedJson);
+        Assert.StartsWith(Marker, root.GetProperty("password").GetString());
+        Assert.StartsWith(Marker, root.GetProperty("Password").GetString());
+        Assert.StartsWith(Marker, root.GetProperty("token").GetString());
+        Assert.StartsWith(Marker, root.GetProperty("TOKEN").GetString());
+        var roundTripped = Parse(protector.Unprotect("ntfy", protectedJson));
+        Assert.Equal("first-password", roundTripped.GetProperty("password").GetString());
+        Assert.Equal("second-password", roundTripped.GetProperty("Password").GetString());
+        Assert.Equal("first-token", roundTripped.GetProperty("token").GetString());
+        Assert.Equal("second-token", roundTripped.GetProperty("TOKEN").GetString());
+    }
+
+    [Fact]
+    public void Protect_encrypts_webhook_headers_that_differ_only_by_case()
+    {
+        var protector = CreateProtector();
+
+        var protectedJson = protector.Protect(
+            "webhook",
+            """{"url":"https://example.com/hook","headers":{"X-Token":"first","x-token":"second","Authorization":"third"}}""");
+
+        var headers = Parse(protectedJson).GetProperty("headers");
+        Assert.StartsWith(Marker, headers.GetProperty("X-Token").GetString());
+        Assert.StartsWith(Marker, headers.GetProperty("x-token").GetString());
+        Assert.StartsWith(Marker, headers.GetProperty("Authorization").GetString());
+        var roundTripped = Parse(protector.Unprotect("webhook", protectedJson)).GetProperty("headers");
+        Assert.Equal("first", roundTripped.GetProperty("X-Token").GetString());
+        Assert.Equal("second", roundTripped.GetProperty("x-token").GetString());
+        Assert.Equal("third", roundTripped.GetProperty("Authorization").GetString());
     }
 }

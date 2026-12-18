@@ -17,26 +17,8 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
     public string Unprotect(string provider, string configurationJson) =>
         Transform(provider, configurationJson, secretProtector.Unprotect);
 
-    public string Clear(string provider, string configurationJson) =>
-        Transform(provider, configurationJson, _ => string.Empty);
-
-    private string ProtectValue(string text)
-    {
-        if (!secretProtector.IsProtected(text))
-        {
-            return secretProtector.Protect(text);
-        }
-
-        try
-        {
-            secretProtector.Unprotect(text);
-            return text;
-        }
-        catch (InvalidOperationException)
-        {
-            return secretProtector.Protect(text);
-        }
-    }
+    private string ProtectValue(string text) =>
+        secretProtector.IsProtected(text) ? text : secretProtector.Protect(text);
 
     private string Transform(string provider, string configurationJson, Func<string, string> transform)
     {
@@ -64,8 +46,8 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
         switch (provider.ToLowerInvariant())
         {
             case NtfyProvider:
-                changed = TransformValue(root, PasswordField, transform);
-                changed |= TransformValue(root, TokenField, transform);
+                changed = TransformNamedValue(root, PasswordField, transform);
+                changed |= TransformNamedValue(root, TokenField, transform);
                 break;
             case WebhookProvider:
                 changed = TransformHeaders(root, transform);
@@ -77,7 +59,7 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
         return changed ? root.ToJsonString() : configurationJson;
     }
 
-    private bool TransformHeaders(JsonObject root, Func<string, string> transform)
+    private static bool TransformHeaders(JsonObject root, Func<string, string> transform)
     {
         if (Find(root, HeadersField) is not JsonObject headers)
         {
@@ -87,18 +69,29 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
         var changed = false;
         foreach (var name in headers.Select(property => property.Key).ToList())
         {
-            changed |= TransformValue(headers, name, transform);
+            changed |= TransformProperty(headers, name, transform);
         }
 
         return changed;
     }
 
-    private static bool TransformValue(JsonObject target, string name, Func<string, string> transform)
+    private static bool TransformNamedValue(JsonObject target, string name, Func<string, string> transform)
     {
-        var property = target.FirstOrDefault(candidate =>
-            string.Equals(candidate.Key, name, StringComparison.OrdinalIgnoreCase));
-        if (property.Key is null
-            || property.Value is not JsonValue value
+        var changed = false;
+        foreach (var key in target.Select(property => property.Key).ToList())
+        {
+            if (string.Equals(key, name, StringComparison.OrdinalIgnoreCase))
+            {
+                changed |= TransformProperty(target, key, transform);
+            }
+        }
+
+        return changed;
+    }
+
+    private static bool TransformProperty(JsonObject target, string name, Func<string, string> transform)
+    {
+        if (target[name] is not JsonValue value
             || !value.TryGetValue<string>(out var text)
             || string.IsNullOrWhiteSpace(text))
         {
@@ -111,7 +104,7 @@ public sealed class NotificationSecretProtector(ISecretProtector secretProtector
             return false;
         }
 
-        target[property.Key] = transformed;
+        target[name] = transformed;
         return true;
     }
 
