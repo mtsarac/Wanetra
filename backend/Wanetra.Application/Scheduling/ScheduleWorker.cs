@@ -21,16 +21,25 @@ public sealed class ScheduleWorker(
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var (next, lookupFailed) = await GetNextRunAsync(stoppingToken);
-            if (stoppingToken.IsCancellationRequested)
+            DateTime? next;
+            try
+            {
+                next = await GetNextRunAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 break;
             }
-
-            if (lookupFailed)
+            catch (Exception ex)
             {
+                logger.LogError(ex, "Scheduled speed test lookup failed");
                 await WaitForDueOrChangeAsync(LookupRetryDelay, stoppingToken);
                 continue;
+            }
+
+            if (stoppingToken.IsCancellationRequested)
+            {
+                break;
             }
 
             if (next is null)
@@ -73,7 +82,7 @@ public sealed class ScheduleWorker(
         }
     }
 
-    private async Task<(DateTime? Next, bool LookupFailed)> GetNextRunAsync(CancellationToken stoppingToken)
+    private async Task<DateTime?> GetNextRunAsync(CancellationToken stoppingToken)
     {
         try
         {
@@ -82,26 +91,17 @@ public sealed class ScheduleWorker(
             var settings = await schedule.GetAsync(stoppingToken);
             if (!settings.Enabled)
             {
-                return (null, false);
+                return null;
             }
 
             var calculator = scope.ServiceProvider.GetRequiredService<ScheduleCalculator>();
             var runs = calculator.GetNextRuns(settings, timeProvider.GetUtcNow().UtcDateTime, 1);
-            return (runs.Count > 0 ? runs[0] : null, false);
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            return (null, false);
+            return runs.Count > 0 ? runs[0] : null;
         }
         catch (ArgumentException ex)
         {
             logger.LogWarning(ex, "Ignoring invalid schedule settings");
-            return (null, false);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Scheduled speed test lookup failed");
-            return (null, true);
+            return null;
         }
     }
 

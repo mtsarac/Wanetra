@@ -165,7 +165,7 @@ public class ScheduleWorkerTests
     }
 
     [Fact]
-    public async Task Transient_lookup_failure_retries_instead_of_stopping_the_schedule()
+    public async Task Transient_lookup_failure_retries_after_one_minute_and_recovers()
     {
         using var harness = StartHarness(EveryMinute(enabled: true));
         await harness.Started();
@@ -173,6 +173,15 @@ public class ScheduleWorkerTests
         harness.Schedules.FailuresRemaining = 1;
         harness.Signal.Signal();
         await Task.Delay(Settle);
+        Assert.Equal(2, harness.Schedules.Lookups);
+
+        harness.Time.Advance(TimeSpan.FromSeconds(30));
+        await Task.Delay(Settle);
+        Assert.Equal(2, harness.Schedules.Lookups);
+
+        harness.Time.Advance(TimeSpan.FromSeconds(30));
+        await Task.Delay(Settle);
+        Assert.Equal(3, harness.Schedules.Lookups);
 
         await harness.AdvanceUntilAsync(() => harness.Invocations >= 1);
     }
@@ -307,10 +316,13 @@ public class ScheduleWorkerTests
     {
         public ScheduleSettings Current = initial;
 
+        public int Lookups;
+
         public int FailuresRemaining;
 
         public Task<ScheduleSettings> GetAsync(CancellationToken cancellationToken)
         {
+            Lookups++;
             if (FailuresRemaining > 0)
             {
                 FailuresRemaining--;
