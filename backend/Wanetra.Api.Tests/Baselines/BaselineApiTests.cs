@@ -16,7 +16,7 @@ public class BaselineApiTests
     public async Task Get_baseline_returns_current_baseline_snapshot()
     {
         await using var factory = new BaselineApiFactory();
-        using var client = factory.CreateApiClient();
+        using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/baseline");
         var baseline = await response.Content.ReadFromJsonAsync<BaselineResponse>();
@@ -34,7 +34,7 @@ public class BaselineApiTests
     public async Task Measurement_baseline_excludes_the_measurement_at_its_cutoff_in_sqlite()
     {
         await using var factory = new WanetraApiFactory();
-        using var client = factory.CreateApiClient();
+        using var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
         var timestamp = new DateTime(2026, 9, 21, 12, 0, 0, DateTimeKind.Utc);
 

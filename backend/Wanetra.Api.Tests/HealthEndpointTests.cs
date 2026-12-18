@@ -10,7 +10,7 @@ public class HealthEndpointTests(WanetraApiFactory factory) : IClassFixture<Wane
     [InlineData("/health/ready")]
     public async Task Health_endpoints_return_Healthy(string path)
     {
-        var response = await factory.CreateApiClient().GetAsync(path);
+        var response = await factory.CreateClient().GetAsync(path);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("Healthy", await response.Content.ReadAsStringAsync());

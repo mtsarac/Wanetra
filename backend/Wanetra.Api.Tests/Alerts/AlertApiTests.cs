@@ -12,7 +12,7 @@ public class AlertApiTests
     public async Task Active_alert_returns_404_when_no_event_is_open()
     {
         await using var factory = new WanetraApiFactory();
-        using var client = factory.CreateApiClient();
+        using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/alerts/active");
 
@@ -34,7 +34,7 @@ public class AlertApiTests
             });
             await db.SaveChangesAsync();
         }
-        using var client = factory.CreateApiClient();
+        using var client = factory.CreateClient();
 
         var response = await client.GetAsync("/api/alerts/active");
         var body = await response.Content.ReadAsStringAsync();

@@ -13,14 +13,39 @@ using Wanetra.Infrastructure.Persistence;
 using Wanetra.Application.Maintenance;
 using Wanetra.Application.Settings;
 
-var builder = WebApplication.CreateBuilder(args);
-var extraAllowedHosts = builder.Configuration["WANETRA_ALLOWED_HOSTS"];
-if (!string.IsNullOrWhiteSpace(extraAllowedHosts))
+const string allowedHostsKey = "AllowedHosts";
+const string allowedHostsEnvironmentVariable = "WANETRA_ALLOWED_HOSTS";
+
+static string StripPort(string host)
 {
-    var configuredHosts = builder.Configuration["AllowedHosts"];
-    builder.Configuration["AllowedHosts"] = string.IsNullOrWhiteSpace(configuredHosts)
-        ? extraAllowedHosts
-        : $"{configuredHosts};{extraAllowedHosts}";
+    var colon = host.LastIndexOf(':');
+    if (colon <= 0)
+    {
+        return host;
+    }
+
+    var port = host[(colon + 1)..];
+    if (port.Length == 0 || !port.All(char.IsAsciiDigit))
+    {
+        return host;
+    }
+
+    var name = host[..colon];
+    return name.Contains(':') && !name.StartsWith('[') ? host : name;
+}
+
+var builder = WebApplication.CreateBuilder(args);
+var extraAllowedHosts = builder.Configuration[allowedHostsEnvironmentVariable]
+    ?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(StripPort)
+    .ToArray();
+if (extraAllowedHosts is { Length: > 0 })
+{
+    var configuredHosts = builder.Configuration[allowedHostsKey];
+    var hosts = string.Join(';', extraAllowedHosts);
+    builder.Configuration[allowedHostsKey] = string.IsNullOrWhiteSpace(configuredHosts)
+        ? hosts
+        : $"{configuredHosts};{hosts}";
 }
 
 var dataPath = Path.GetFullPath(

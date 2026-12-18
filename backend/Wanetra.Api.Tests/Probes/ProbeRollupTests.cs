@@ -94,7 +94,7 @@ public class ProbeRollupTests
     public async Task Completed_minutes_become_rollups_once_and_the_open_minute_waits()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateApiClient();
+        _ = factory.CreateClient();
         await SeedAsync(factory,
             Sample(2, Hour11, 10),
             Sample(2, Hour11.AddSeconds(10), 20),
@@ -116,7 +116,7 @@ public class ProbeRollupTests
     public async Task The_current_minute_is_not_rolled_up_early()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateApiClient();
+        _ = factory.CreateClient();
         var now = factory.Time.GetUtcNow().UtcDateTime;
         await SeedAsync(factory, Sample(2, now.AddSeconds(-5), 10));
 
@@ -129,7 +129,7 @@ public class ProbeRollupTests
     public async Task Completed_hours_are_built_from_the_minute_rollups()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateApiClient();
+        _ = factory.CreateClient();
         var samples = Enumerable.Range(0, 60)
             .Select(minute => Sample(2, Hour11.AddMinutes(minute), minute % 2 == 0 ? 10 : 20))
             .ToList();
@@ -155,7 +155,7 @@ public class ProbeRollupTests
     public async Task Retention_removes_old_samples_and_rollups_but_keeps_recent_ones()
     {
         await using var factory = new ProbeApiFactory();
-        _ = factory.CreateApiClient();
+        _ = factory.CreateClient();
         var now = factory.Time.GetUtcNow().UtcDateTime;
         await SeedAsync(factory,
             Sample(2, now.AddHours(-49), 10),

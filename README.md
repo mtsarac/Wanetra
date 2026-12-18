@@ -84,7 +84,7 @@ Common configuration variables:
 | `SpeedTest__Cloudflare__TimeoutSeconds` | `300` | Run time limit for `cloudflare`, in seconds |
 | `SpeedTest__Cloudflare__ExecutablePath` | `cfspeedtest` | Binary used by `cloudflare` |
 | `WANETRA_AUTH` | empty | `disabled` turns sign-in off, `enabled` forces it on. Empty lets the Settings page decide. See [Security](#security) |
-| `WANETRA_ALLOWED_HOSTS` | empty | Extra host names Wanetra answers to, separated by `;`. `localhost` and `127.0.0.1` are always allowed. See [Security](#security) |
+| `WANETRA_ALLOWED_HOSTS` | empty | Extra host names Wanetra answers to, separated by `;` and without ports. `localhost` and `127.0.0.1` are always allowed. See [Security](#security) |
 | `TZ` | `Europe/Istanbul` | Container timezone |
 
 Cleanup of old results runs at startup and then every 24 hours. A result exactly at the cutoff is kept; only older ones are deleted.
@@ -188,7 +188,7 @@ Open **Devices** to see what is on your LAN. Wanetra keeps an inventory keyed by
 docker compose -f compose.lan.yaml up -d
 ```
 
-Docker's default bridge network hides the LAN from a container, and `compose.lan.yaml` fixes that with `network_mode: host`. That means Linux only (Docker Desktop on macOS and Windows runs containers in a VM). There is no port mapping any more: Wanetra listens on `WANETRA_BIND_ADDRESS:WANETRA_PORT` of the host, `127.0.0.1:8080` by default. If you set the address to `0.0.0.0` to reach the UI from another machine, the UI is open to your whole network, so keep sign-in on. The file also replaces the container health check, which would otherwise keep asking port 8080.
+Docker's default bridge network hides the LAN from a container, and `compose.lan.yaml` fixes that with `network_mode: host`. That means Linux only (Docker Desktop on macOS and Windows runs containers in a VM). There is no port mapping any more: Wanetra listens on `WANETRA_BIND_ADDRESS:WANETRA_PORT` of the host, `127.0.0.1:8080` by default. If you set the address to `0.0.0.0` to reach the UI from another machine, the UI is open to your whole network, so keep sign-in on, and set `WANETRA_ALLOWED_HOSTS` to the LAN IP or domain you use to reach it. The file also replaces the container health check, which would otherwise keep asking port 8080.
 
 ### How it works
 
@@ -248,7 +248,7 @@ You can turn authentication off under **Settings → Security**, after confirmin
 
 The device inventory (every MAC and IP address on your network) is sensitive. With host networking Wanetra listens on the host, so keep sign-in on and the bind address on `127.0.0.1` unless you need more.
 
-Authentication is not a substitute for network isolation: the connection is plain HTTP unless you add a reverse proxy with TLS. The Compose files bind to `127.0.0.1` by default so that only the Docker host can reach it. To use it from your LAN, set `WANETRA_BIND_ADDRESS` to the host's LAN address (or to `0.0.0.0` for every interface) and put TLS in front of it if the network is not trusted. Do not expose it to the public internet without a reverse proxy.
+Authentication is not a substitute for network isolation: the connection is plain HTTP unless you add a reverse proxy with TLS. The Compose files bind to `127.0.0.1` by default so that only the Docker host can reach it. To use it from your LAN, set `WANETRA_BIND_ADDRESS` to the host's LAN address (or to `0.0.0.0` for every interface), set `WANETRA_ALLOWED_HOSTS` to the LAN IP or domain you use (otherwise the Host header is rejected with `400`), and put TLS in front of it if the network is not trusted. Do not expose it to the public internet without a reverse proxy.
 
 Executable paths cannot be modified through the API or web UI. They must be set through environment variables.
 
