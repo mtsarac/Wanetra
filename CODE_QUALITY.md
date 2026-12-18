@@ -274,4 +274,4 @@ List deliberate exceptions to these rules here, with the reason. **Must** rules 
 
 | Rule | Exception | Reason |
 |------|-----------|--------|
-|      |           |        |
+| Comments in generated code (15. Documentation) | EF Core migration output: generated migration files, `*.Designer.cs` and `WanetraDbContextModelSnapshot.cs` | They are tool-generated with `<inheritdoc />` markers; hand-editing them breaks the next migration. |

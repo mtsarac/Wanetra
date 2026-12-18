@@ -1,6 +1,10 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Wanetra.Application.Probes;
 using Wanetra.Domain;
+using Wanetra.Infrastructure.Persistence;
 
 namespace Wanetra.Api.Tests.Probes;
 
@@ -30,6 +34,11 @@ public class ProbeRollupTests
     private static Task<IReadOnlyList<ProbeRollup>> RollupsAsync(ProbeApiFactory factory, ProbeResolution resolution) =>
         factory.WithScopeAsync(services => services.GetRequiredService<IProbeRepository>()
             .GetRollupsAsync(null, resolution, DateTime.MinValue, DateTime.MaxValue, CancellationToken.None));
+
+    private static Task<IReadOnlyDictionary<int, DateTime>> LatestBucketsAsync(
+        ProbeApiFactory factory, ProbeResolution resolution) =>
+        factory.WithScopeAsync(services => services.GetRequiredService<IProbeRepository>()
+            .GetLatestRollupBucketsAsync(resolution, CancellationToken.None));
 
     private static Task RollUpAsync(ProbeApiFactory factory) =>
         factory.WithScopeAsync(async services =>
@@ -203,5 +212,65 @@ public class ProbeRollupTests
             .GetSamplesSinceAsync(DateTime.MinValue, CancellationToken.None));
         Assert.All(samples, sample => Assert.Equal(3, sample.TargetId));
         Assert.All(await RollupsAsync(factory, ProbeResolution.Minute), rollup => Assert.Equal(3, rollup.TargetId));
+    }
+
+    [Fact]
+    public async Task Latest_rollup_buckets_are_the_newest_per_target_and_resolution()
+    {
+        await using var factory = new ProbeApiFactory();
+        _ = factory.CreateClient();
+
+        Assert.Empty(await LatestBucketsAsync(factory, ProbeResolution.Minute));
+
+        await factory.WithScopeAsync(async services =>
+        {
+            var repository = services.GetRequiredService<IProbeRepository>();
+            repository.AddRollups(
+            [
+                new ProbeRollup { TargetId = 2, Resolution = ProbeResolution.Minute, BucketStart = Hour11, Sent = 1, Received = 1 },
+                new ProbeRollup { TargetId = 2, Resolution = ProbeResolution.Minute, BucketStart = Hour11.AddMinutes(1), Sent = 1, Received = 1 },
+                new ProbeRollup { TargetId = 3, Resolution = ProbeResolution.Minute, BucketStart = Hour11.AddMinutes(-1), Sent = 1, Received = 1 },
+                new ProbeRollup { TargetId = 2, Resolution = ProbeResolution.Hour, BucketStart = Hour11.AddHours(-1), Sent = 1, Received = 1 },
+            ]);
+            await repository.SaveChangesAsync(CancellationToken.None);
+            return 0;
+        });
+
+        var minutes = await LatestBucketsAsync(factory, ProbeResolution.Minute);
+
+        Assert.Equal(2, minutes.Count);
+        Assert.Equal(Hour11.AddMinutes(1), minutes[2]);
+        Assert.Equal(Hour11.AddMinutes(-1), minutes[3]);
+        Assert.Equal(Hour11.AddHours(-1), Assert.Single(await LatestBucketsAsync(factory, ProbeResolution.Hour)).Value);
+    }
+
+    [Fact]
+    public async Task Latest_rollup_buckets_run_as_one_grouped_command()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var commands = new List<string>();
+        var options = new DbContextOptionsBuilder<WanetraDbContext>()
+            .UseSqlite(connection)
+            .LogTo(commands.Add, [RelationalEventId.CommandExecuted])
+            .Options;
+        await using var db = new WanetraDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        db.ProbeTargets.AddRange(
+            new ProbeTarget { Id = 2, Name = "gateway", Kind = ProbeKind.Icmp, Role = ProbeRole.Gateway, CreatedAt = Hour11 },
+            new ProbeTarget { Id = 3, Name = "dns", Kind = ProbeKind.Dns, Role = ProbeRole.Dns, CreatedAt = Hour11 });
+        db.ProbeRollups.AddRange(
+            new ProbeRollup { TargetId = 2, Resolution = ProbeResolution.Minute, BucketStart = Hour11, Sent = 1, Received = 1 },
+            new ProbeRollup { TargetId = 2, Resolution = ProbeResolution.Minute, BucketStart = Hour11.AddMinutes(1), Sent = 1, Received = 1 },
+            new ProbeRollup { TargetId = 3, Resolution = ProbeResolution.Minute, BucketStart = Hour11.AddMinutes(-1), Sent = 1, Received = 1 });
+        await db.SaveChangesAsync();
+        commands.Clear();
+
+        var buckets = await new ProbeRepository(db).GetLatestRollupBucketsAsync(ProbeResolution.Minute, CancellationToken.None);
+
+        Assert.Equal(Hour11.AddMinutes(1), buckets[2]);
+        Assert.Equal(Hour11.AddMinutes(-1), buckets[3]);
+        var command = Assert.Single(commands);
+        Assert.Contains("GROUP BY", command);
     }
 }

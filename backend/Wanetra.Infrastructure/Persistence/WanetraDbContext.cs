@@ -82,6 +82,9 @@ public class WanetraDbContext(DbContextOptions<WanetraDbContext> options) : DbCo
             entity.Property(x => x.Provider).HasMaxLength(32);
             entity.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
             entity.Property(x => x.LastErrorSummary).HasMaxLength(128);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_NotificationDeliveries_ExactlyOneTarget",
+                "(\"DegradationEventId\" IS NOT NULL) + (\"OutageId\" IS NOT NULL) + (\"DeviceAlertId\" IS NOT NULL) = 1"));
             entity.HasIndex(x => new { x.DegradationEventId, x.Trigger, x.ConfigurationId }).IsUnique();
             entity.HasIndex(x => new { x.OutageId, x.Trigger, x.ConfigurationId }).IsUnique();
             entity.HasIndex(x => new { x.DeviceAlertId, x.Trigger, x.ConfigurationId }).IsUnique();
