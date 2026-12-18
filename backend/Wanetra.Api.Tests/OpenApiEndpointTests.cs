@@ -34,6 +34,23 @@ public class OpenApiEndpointTests(WanetraApiFactory factory) : IClassFixture<Wan
             "openapi/v1.json is out of date. Run scripts/export-openapi.sh and commit the result.");
     }
 
+    [Fact]
+    public async Task OpenApi_document_models_requests_and_responses_accurately()
+    {
+        var response = await factory.CreateClient().GetAsync("/openapi/v1.json");
+        var document = JsonNode.Parse(await response.Content.ReadAsStringAsync())!;
+        var schemas = document["components"]!["schemas"]!;
+
+        static string Types(JsonNode? schema) => schema!["type"]!.ToJsonString();
+        Assert.Contains("string", Types(schemas["AlertRuleUpdateRequest"]!["properties"]!["minDownloadMbps"]));
+        Assert.DoesNotContain("string", Types(schemas["SpeedTestResultResponse"]!["properties"]!["downloadMbps"]));
+        Assert.Null(schemas["DeviceUpdateRequest"]!["required"]);
+        Assert.Null(schemas["NotificationTestRequest"]!["required"]);
+
+        Assert.NotNull(document["paths"]!["/api/alerts/rule"]!["put"]!["responses"]!["415"]);
+        Assert.NotNull(document["paths"]!["/api/probes/targets"]!["post"]!["responses"]!["409"]);
+    }
+
     private static string RepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

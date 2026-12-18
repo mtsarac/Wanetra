@@ -62,25 +62,70 @@ builder.Services.AddInfrastructure(dataPath);
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<WanetraDbContext>("database", tags: ["ready"]);
-builder.Services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
+builder.Services.AddOpenApi(options =>
 {
-    if (context.JsonTypeInfo.Type == typeof(string) && schema.Type is null)
+    options.AddSchemaTransformer((schema, context, _) =>
     {
-        schema.Type = context.JsonPropertyInfo is { IsGetNullable: true }
-            ? JsonSchemaType.String | JsonSchemaType.Null
-            : JsonSchemaType.String;
-    }
+        if (context.JsonTypeInfo.Type == typeof(string) && schema.Type is null)
+        {
+            schema.Type = context.JsonPropertyInfo is { IsGetNullable: true }
+                ? JsonSchemaType.String | JsonSchemaType.Null
+                : JsonSchemaType.String;
+        }
 
-    if (schema.Type is { } type
-        && (type & (JsonSchemaType.Integer | JsonSchemaType.Number)) != 0
-        && (type & JsonSchemaType.String) != 0)
+        if (context.ParameterDescription is null
+            && schema.Type is { } type
+            && (type & (JsonSchemaType.Integer | JsonSchemaType.Number)) != 0
+            && (type & JsonSchemaType.String) != 0)
+        {
+            schema.Type = type & ~JsonSchemaType.String;
+            schema.Pattern = null;
+        }
+
+        return Task.CompletedTask;
+    });
+    options.AddDocumentTransformer((document, _, _) =>
     {
-        schema.Type = type & ~JsonSchemaType.String;
-        schema.Pattern = null;
-    }
+        var operations = document.Paths?
+            .Values.SelectMany(path => path.Operations?.Values ?? Enumerable.Empty<OpenApiOperation>()) ?? [];
+        foreach (var operation in operations)
+        {
+            if (operation.Responses is not { } responses)
+            {
+                continue;
+            }
 
-    return Task.CompletedTask;
-}));
+            var hasRequestBody = operation.RequestBody is not null;
+            if (hasRequestBody && !responses.ContainsKey("415"))
+            {
+                responses["415"] = new OpenApiResponse
+                {
+                    Description = "Unsupported Media Type. Send the body as application/json.",
+                };
+            }
+
+            if (!hasRequestBody && (operation.Parameters?.Count ?? 0) == 0)
+            {
+                continue;
+            }
+
+            if (!responses.TryGetValue("400", out var badRequest))
+            {
+                responses["400"] = new OpenApiResponse
+                {
+                    Description = "Bad Request. The body is empty when the request cannot be bound.",
+                };
+            }
+            else if (badRequest is OpenApiResponse { Content.Count: > 0 } response)
+            {
+                response.Description =
+                    "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.";
+            }
+        }
+
+        return Task.CompletedTask;
+    });
+});
 
 var app = builder.Build();
 app.Use(async (context, next) =>

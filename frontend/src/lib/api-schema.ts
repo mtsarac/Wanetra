@@ -131,7 +131,7 @@ export interface paths {
                         "application/json": components["schemas"]["AlertRuleResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -148,6 +148,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ApiError"];
                     };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Internal Server Error */
                 500: {
@@ -177,7 +184,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    count?: number;
+                    count?: number | string;
                 };
                 header?: never;
                 path?: never;
@@ -194,7 +201,7 @@ export interface paths {
                         "application/json": components["schemas"]["DegradationEventResponse"][];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -301,7 +308,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    count?: number;
+                    count?: number | string;
                 };
                 header?: never;
                 path?: never;
@@ -317,6 +324,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["OutageResponse"][];
                     };
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Unauthorized */
                 401: {
@@ -373,7 +387,7 @@ export interface paths {
                         "application/json": components["schemas"]["UptimeResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -544,7 +558,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    count?: number;
+                    count?: number | string;
                 };
                 header?: never;
                 path?: never;
@@ -560,6 +574,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["DeviceEventResponse"][];
                     };
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Unauthorized */
                 401: {
@@ -664,7 +685,7 @@ export interface paths {
                         "application/json": components["schemas"]["AuthStatusResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -690,6 +711,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ApiError"];
                     };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Too Many Requests */
                 429: {
@@ -748,7 +776,7 @@ export interface paths {
                         "application/json": components["schemas"]["AuthStatusResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -774,6 +802,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ApiError"];
                     };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Too Many Requests */
                 429: {
@@ -881,7 +916,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -907,6 +942,22 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ApiError"];
                     };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Too Many Requests */
                 429: {
@@ -963,7 +1014,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -998,6 +1049,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ApiError"];
                     };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Too Many Requests */
                 429: {
@@ -1139,6 +1197,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Internal Server Error */
                 500: {
                     headers: {
@@ -1177,6 +1244,15 @@ export interface paths {
                 };
                 /** @description Forbidden */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1267,7 +1343,7 @@ export interface paths {
                         "application/json": components["schemas"]["SettingsListResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1293,6 +1369,22 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ApiError"];
                     };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Internal Server Error */
                 500: {
@@ -1525,6 +1617,13 @@ export interface paths {
                         "application/json": components["schemas"]["SpeedTestResultResponse"];
                     };
                 };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description Unauthorized */
                 401: {
                     headers: {
@@ -1577,8 +1676,8 @@ export interface paths {
                     success?: boolean;
                     engine?: string;
                     sort?: string;
-                    page?: number;
-                    pageSize?: number;
+                    page?: number | string;
+                    pageSize?: number | string;
                 };
                 header?: never;
                 path?: never;
@@ -1595,7 +1694,7 @@ export interface paths {
                         "application/json": components["schemas"]["SpeedTestHistoryResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1708,7 +1807,7 @@ export interface paths {
                         "application/json": components["schemas"]["ScheduleResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1734,6 +1833,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ApiError"];
                     };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Internal Server Error */
                 500: {
@@ -1763,7 +1869,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    count?: number;
+                    count?: number | string;
                 };
                 header?: never;
                 path?: never;
@@ -1780,7 +1886,7 @@ export interface paths {
                         "application/json": components["schemas"]["ScheduleNextRunsResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1885,7 +1991,7 @@ export interface paths {
                         "application/json": components["schemas"]["ProbeTargetResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1911,6 +2017,22 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ApiError"];
                     };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Internal Server Error */
                 500: {
@@ -1961,7 +2083,7 @@ export interface paths {
                         "application/json": components["schemas"]["ProbeTargetResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -1997,6 +2119,22 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description Internal Server Error */
                 500: {
                     headers: {
@@ -2022,6 +2160,13 @@ export interface paths {
             responses: {
                 /** @description No Content */
                 204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2133,7 +2278,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    targetId?: number;
+                    targetId?: number | string;
                     from?: string;
                     to?: string;
                     resolution?: string;
@@ -2153,7 +2298,7 @@ export interface paths {
                         "application/json": components["schemas"]["ProbeSeriesResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2332,6 +2477,13 @@ export interface paths {
                         "application/json": components["schemas"]["DeviceResponse"];
                     };
                 };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description Unauthorized */
                 401: {
                     headers: {
@@ -2385,7 +2537,7 @@ export interface paths {
                         "application/json": components["schemas"]["DeviceResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2421,6 +2573,13 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
                 /** @description Internal Server Error */
                 500: {
                     headers: {
@@ -2446,6 +2605,13 @@ export interface paths {
             responses: {
                 /** @description No Content */
                 204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2504,7 +2670,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    count?: number;
+                    count?: number | string;
                 };
                 header?: never;
                 path: {
@@ -2522,6 +2688,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["DeviceEventResponse"][];
                     };
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Unauthorized */
                 401: {
@@ -2627,7 +2800,7 @@ export interface paths {
                         "application/json": components["schemas"]["NotificationConfigurationListResponse"];
                     };
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2653,6 +2826,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["ApiError"];
                     };
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Internal Server Error */
                 500: {
@@ -2701,7 +2881,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description Bad Request */
+                /** @description Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -2730,6 +2910,13 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unsupported Media Type. Send the body as application/json. */
+                415: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2812,23 +2999,23 @@ export interface components {
             name: string;
             enabled: boolean;
             /** Format: double */
-            minDownloadMbps: null | number;
+            minDownloadMbps: null | number | string;
             /** Format: double */
-            minUploadMbps: null | number;
+            minUploadMbps: null | number | string;
             /** Format: double */
-            maxLatencyMs: null | number;
+            maxLatencyMs: null | number | string;
             /** Format: double */
-            maxJitterMs: null | number;
+            maxJitterMs: null | number | string;
             /** Format: double */
-            maxPacketLossPercent: null | number;
+            maxPacketLossPercent: null | number | string;
             /** Format: double */
-            downloadBaselineDropPercent: null | number;
+            downloadBaselineDropPercent: null | number | string;
             /** Format: double */
-            uploadBaselineDropPercent: null | number;
+            uploadBaselineDropPercent: null | number | string;
             /** Format: int32 */
-            consecutiveFailuresRequired: number;
+            consecutiveFailuresRequired: number | string;
             /** Format: int32 */
-            consecutiveRecoveriesRequired: number;
+            consecutiveRecoveriesRequired: number | string;
         };
         ApiError: {
             code: string;
@@ -2852,8 +3039,8 @@ export interface components {
             upload: components["schemas"]["MetricBaseline"];
         };
         ChangePasswordRequest: {
-            currentPassword: null | string;
-            newPassword: null | string;
+            currentPassword?: null | string;
+            newPassword?: null | string;
         };
         ConnectivityStatusResponse: {
             monitoring: boolean;
@@ -2928,12 +3115,12 @@ export interface components {
             lastStateChangeAt: string;
         };
         DeviceUpdateRequest: {
-            name: null | string;
-            known: null | boolean;
-            watch: null | boolean;
+            name?: null | string;
+            known?: null | boolean;
+            watch?: null | boolean;
         };
         DisableAuthRequest: {
-            password: null | string;
+            password?: null | string;
         };
         LanScanResponse: {
             status: string;
@@ -2959,8 +3146,8 @@ export interface components {
             dns: string;
         };
         LoginRequest: {
-            username: null | string;
-            password: null | string;
+            username?: null | string;
+            password?: null | string;
         };
         MarkKnownResponse: {
             /** Format: int32 */
@@ -3022,9 +3209,9 @@ export interface components {
         };
         NotificationTestRequest: {
             /** Format: int32 */
-            id: null | number;
-            provider: null | string;
-            configurationJson: null | string;
+            id?: null | number | string;
+            provider?: null | string;
+            configurationJson?: null | string;
         };
         OutageResponse: {
             /** Format: int64 */
@@ -3070,14 +3257,14 @@ export interface components {
             points: components["schemas"]["ProbePointResponse"][];
         };
         ProbeTargetRequest: {
-            name: null | string;
-            kind: null | string;
-            role: null | string;
-            target: null | string;
+            name?: null | string;
+            kind?: null | string;
+            role?: null | string;
+            target?: null | string;
             /** Format: int32 */
-            port: null | number;
-            resolver: null | string;
-            enabled: null | boolean;
+            port?: null | number | string;
+            resolver?: null | string;
+            enabled?: null | boolean;
         };
         ProbeTargetResponse: {
             /** Format: int32 */
@@ -3158,9 +3345,9 @@ export interface components {
             settings: components["schemas"]["SettingResponse"][];
         };
         SetupRequest: {
-            setupCode: null | string;
-            username: null | string;
-            password: null | string;
+            setupCode?: null | string;
+            username?: null | string;
+            password?: null | string;
         };
         SpeedTestHistoryResponse: {
             items: components["schemas"]["SpeedTestResultResponse"][];

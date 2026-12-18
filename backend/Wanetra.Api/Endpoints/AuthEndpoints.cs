@@ -59,6 +59,7 @@ public static class AuthEndpoints
             return Results.NoContent();
         }).Produces(StatusCodes.Status204NoContent)
             .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status409Conflict)
             .Produces<ApiError>(StatusCodes.Status401Unauthorized)
             .Produces<ApiError>(StatusCodes.Status403Forbidden)
             .Produces<ApiError>(StatusCodes.Status429TooManyRequests)
@@ -95,6 +96,7 @@ public static class AuthEndpoints
             .Produces<MetricsTokenResponse>(StatusCodes.Status200OK)
             .Produces<ApiError>(StatusCodes.Status401Unauthorized)
             .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces<ApiError>(StatusCodes.Status409Conflict)
             .Produces<ApiError>(StatusCodes.Status500InternalServerError)
             .AddEndpointFilter<ApiExceptionFilter>();
 
@@ -105,6 +107,7 @@ public static class AuthEndpoints
         }).Produces(StatusCodes.Status204NoContent)
             .Produces<ApiError>(StatusCodes.Status401Unauthorized)
             .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces<ApiError>(StatusCodes.Status409Conflict)
             .Produces<ApiError>(StatusCodes.Status500InternalServerError)
             .AddEndpointFilter<ApiExceptionFilter>();
 

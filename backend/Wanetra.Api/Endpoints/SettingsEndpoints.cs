@@ -33,6 +33,7 @@ public static class SettingsEndpoints
             return Results.Ok(ToResponse(updated));
         }).Produces<SettingsListResponse>(StatusCodes.Status200OK)
             .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status409Conflict)
             .Produces<ApiError>(StatusCodes.Status401Unauthorized)
             .Produces<ApiError>(StatusCodes.Status403Forbidden)
             .Produces<ApiError>(StatusCodes.Status500InternalServerError)

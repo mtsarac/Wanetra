@@ -111,7 +111,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -139,6 +139,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -153,7 +156,11 @@
             "name": "count",
             "in": "query",
             "schema": {
-              "type": "integer",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
               "format": "int32",
               "default": 20
             }
@@ -174,7 +181,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -258,7 +265,11 @@
             "name": "count",
             "in": "query",
             "schema": {
-              "type": "integer",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
               "format": "int32"
             }
           }
@@ -296,6 +307,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -326,7 +340,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -466,7 +480,11 @@
             "name": "count",
             "in": "query",
             "schema": {
-              "type": "integer",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
               "format": "int32"
             }
           }
@@ -504,6 +522,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -570,7 +591,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -618,6 +639,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -655,7 +679,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -703,6 +727,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -765,7 +792,17 @@
             "description": "No Content"
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -813,6 +850,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -843,7 +883,7 @@
             "description": "No Content"
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -901,6 +941,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -993,6 +1036,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "500": {
             "description": "Internal Server Error",
             "content": {
@@ -1025,6 +1078,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -1116,7 +1179,17 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -1154,6 +1227,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -1362,6 +1438,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -1413,7 +1492,11 @@
             "name": "page",
             "in": "query",
             "schema": {
-              "type": "integer",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
               "format": "int32",
               "default": 1
             }
@@ -1422,7 +1505,11 @@
             "name": "pageSize",
             "in": "query",
             "schema": {
-              "type": "integer",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
               "format": "int32",
               "default": 50
             }
@@ -1440,7 +1527,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1546,7 +1633,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1584,6 +1671,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -1598,7 +1688,11 @@
             "name": "count",
             "in": "query",
             "schema": {
-              "type": "integer",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
               "format": "int32",
               "default": 5
             }
@@ -1616,7 +1710,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1721,7 +1815,17 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -1759,6 +1863,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -1808,7 +1915,17 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -1856,6 +1973,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       },
@@ -1918,6 +2038,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -1971,7 +2094,11 @@
             "name": "targetId",
             "in": "query",
             "schema": {
-              "type": "integer",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
               "format": "int32"
             }
           },
@@ -2011,7 +2138,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2191,6 +2318,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       },
@@ -2238,7 +2368,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2286,6 +2416,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       },
@@ -2348,6 +2481,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -2372,7 +2508,11 @@
             "name": "count",
             "in": "query",
             "schema": {
-              "type": "integer",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
               "format": "int32"
             }
           }
@@ -2420,6 +2560,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -2488,7 +2631,7 @@
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2526,6 +2669,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -2550,7 +2696,7 @@
             "description": "OK"
           },
           "400": {
-            "description": "Bad Request",
+            "description": "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2601,6 +2747,9 @@
                 }
               }
             }
+          },
+          "415": {
+            "description": "Unsupported Media Type. Send the body as application/json."
           }
         }
       }
@@ -2786,60 +2935,82 @@
             "type": "boolean"
           },
           "minDownloadMbps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number"
+              "number",
+              "string"
             ],
             "format": "double"
           },
           "minUploadMbps": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number"
+              "number",
+              "string"
             ],
             "format": "double"
           },
           "maxLatencyMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number"
+              "number",
+              "string"
             ],
             "format": "double"
           },
           "maxJitterMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number"
+              "number",
+              "string"
             ],
             "format": "double"
           },
           "maxPacketLossPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number"
+              "number",
+              "string"
             ],
             "format": "double"
           },
           "downloadBaselineDropPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number"
+              "number",
+              "string"
             ],
             "format": "double"
           },
           "uploadBaselineDropPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number"
+              "number",
+              "string"
             ],
             "format": "double"
           },
           "consecutiveFailuresRequired": {
-            "type": "integer",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
             "format": "int32"
           },
           "consecutiveRecoveriesRequired": {
-            "type": "integer",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
             "format": "int32"
           }
         }
@@ -2923,10 +3094,6 @@
         }
       },
       "ChangePasswordRequest": {
-        "required": [
-          "currentPassword",
-          "newPassword"
-        ],
         "type": "object",
         "properties": {
           "currentPassword": {
@@ -3238,11 +3405,6 @@
         }
       },
       "DeviceUpdateRequest": {
-        "required": [
-          "name",
-          "known",
-          "watch"
-        ],
         "type": "object",
         "properties": {
           "name": {
@@ -3266,9 +3428,6 @@
         }
       },
       "DisableAuthRequest": {
-        "required": [
-          "password"
-        ],
         "type": "object",
         "properties": {
           "password": {
@@ -3370,10 +3529,6 @@
         }
       },
       "LoginRequest": {
-        "required": [
-          "username",
-          "password"
-        ],
         "type": "object",
         "properties": {
           "username": {
@@ -3624,17 +3779,14 @@
         }
       },
       "NotificationTestRequest": {
-        "required": [
-          "id",
-          "provider",
-          "configurationJson"
-        ],
         "type": "object",
         "properties": {
           "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer"
+              "integer",
+              "string"
             ],
             "format": "int32"
           },
@@ -3804,15 +3956,6 @@
         }
       },
       "ProbeTargetRequest": {
-        "required": [
-          "name",
-          "kind",
-          "role",
-          "target",
-          "port",
-          "resolver",
-          "enabled"
-        ],
         "type": "object",
         "properties": {
           "name": {
@@ -3840,9 +3983,11 @@
             ]
           },
           "port": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer"
+              "integer",
+              "string"
             ],
             "format": "int32"
           },
@@ -4181,11 +4326,6 @@
         }
       },
       "SetupRequest": {
-        "required": [
-          "setupCode",
-          "username",
-          "password"
-        ],
         "type": "object",
         "properties": {
           "setupCode": {

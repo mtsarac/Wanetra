@@ -34,6 +34,7 @@ public static class ProbeEndpoints
             return Results.Created($"/api/probes/targets/{created.Id}", ProbeTargetResponse.From(created));
         }).Produces<ProbeTargetResponse>(StatusCodes.Status201Created)
             .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status409Conflict)
             .Produces<ApiError>(StatusCodes.Status401Unauthorized)
             .Produces<ApiError>(StatusCodes.Status403Forbidden)
             .Produces<ApiError>(StatusCodes.Status500InternalServerError)
@@ -43,6 +44,7 @@ public static class ProbeEndpoints
             Results.Ok(ProbeTargetResponse.From(await service.UpdateAsync(id, Require(request).ToInput(), cancellationToken))))
             .Produces<ProbeTargetResponse>(StatusCodes.Status200OK)
             .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status409Conflict)
             .Produces<ApiError>(StatusCodes.Status401Unauthorized)
             .Produces<ApiError>(StatusCodes.Status403Forbidden)
             .Produces<ApiError>(StatusCodes.Status404NotFound)

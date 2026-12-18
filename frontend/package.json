@@ -10,7 +10,7 @@
     "test": "vitest run",
     "preview": "vite preview",
     "generate:api": "bun scripts/generate-api.ts",
-    "check:api": "bun run generate:api && git diff --exit-code -- src/lib/api-schema.ts"
+    "check:api": "bun scripts/generate-api.ts --check"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.0",

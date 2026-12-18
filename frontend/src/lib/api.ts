@@ -27,11 +27,6 @@ export type NotificationDelivery = ApiSchemas['NotificationDeliveryResponse']
 
 export type DegradationEvent = ApiSchemas['DegradationEventResponse']
 
-export type SettingType = 'choice' | 'integer' | 'boolean' | 'text'
-export type SettingGroup = 'speedtest' | 'retention' | 'probes' | 'lan'
-export type SettingSource = 'default' | 'stored' | 'environment'
-export type SettingLockReason = 'environment' | 'restricted'
-
 export type Setting = ApiSchemas['SettingResponse']
 
 export type SettingsResponse = ApiSchemas['SettingsListResponse']
@@ -49,8 +44,8 @@ export type NotificationConfiguration = ApiSchemas['NotificationConfigurationRes
 export type NotificationConfigurationList = ApiSchemas['NotificationConfigurationListResponse']
 
 export type NotificationTestTarget =
-  | Pick<ApiSchemas['NotificationTestRequest'], 'id'>
-  | Pick<ApiSchemas['NotificationTestRequest'], 'provider' | 'configurationJson'>
+  | Required<Pick<ApiSchemas['NotificationTestRequest'], 'id'>>
+  | Required<Pick<ApiSchemas['NotificationTestRequest'], 'provider' | 'configurationJson'>>
 
 export type ProbeKind = 'icmp' | 'tcp' | 'dns' | 'http'
 export type ProbeRole = 'gateway' | 'internet' | 'dns' | 'custom'
@@ -115,15 +110,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-export type AuthStatus = {
-  authEnabled: boolean
-  envLocked: boolean
-  setupRequired: boolean
-  accountExists: boolean
-  authenticated: boolean
-  username: string | null
-  metricsTokenConfigured: boolean
-}
+export type AuthStatus = ApiSchemas['AuthStatusResponse']
 
 async function apiFetch(url: string, init?: RequestInit): Promise<Response> {
   const method = init?.method?.toUpperCase() ?? 'GET'
@@ -171,11 +158,11 @@ async function getLatest(): Promise<SpeedTestResult | null> {
 
 export const api = {
   getLanStatus: () => request<LanStatus>('/api/lan/status'),
-  startLanScan: () => postJson<{ status: string }>('/api/lan/scan'),
+  startLanScan: () => postJson<ApiSchemas['LanScanResponse']>('/api/lan/scan'),
   getDevices: () => request<Device[]>('/api/devices'),
   updateDevice: (id: number, update: DeviceUpdate) => sendJson<Device>('PUT', `/api/devices/${id}`, update),
   deleteDevice: (id: number) => request<void>(`/api/devices/${id}`, { method: 'DELETE' }),
-  markAllDevicesKnown: () => postJson<{ updated: number }>('/api/devices/mark-all-known'),
+  markAllDevicesKnown: () => postJson<ApiSchemas['MarkKnownResponse']>('/api/devices/mark-all-known'),
   getDeviceEvents: (id: number, count = 20) => request<DeviceEvent[]>(`/api/devices/${id}/events?count=${count}`),
   getConnectivity: () => request<ConnectivityStatus>('/api/probes/status'),
   getProbeTargets: () => request<ProbeTarget[]>('/api/probes/targets'),
@@ -204,7 +191,7 @@ export const api = {
   disableAuth: (password: string) =>
     postJson<void>('/api/auth/disable', { password } satisfies ApiSchemas['DisableAuthRequest']),
   enableAuth: () => postJson<void>('/api/auth/enable'),
-  createMetricsToken: () => postJson<{ token: string }>('/api/auth/metrics-token'),
+  createMetricsToken: () => postJson<ApiSchemas['MetricsTokenResponse']>('/api/auth/metrics-token'),
   revokeMetricsToken: () => request<void>('/api/auth/metrics-token', { method: 'DELETE' }),
   getLatest,
   getStatus: () => request<SpeedTestStatus>('/api/speedtests/status'),
@@ -242,7 +229,7 @@ export const api = {
     return response.json() as Promise<ActiveAlert>
   },
   getDegradationEvents: (count = 20) => request<DegradationEvent[]>(`/api/alerts/events?count=${count}`),
-  runSpeedTest: () => request<{ status: string }>('/api/speedtests/run', { method: 'POST' }),
+  runSpeedTest: () => request<ApiSchemas['SpeedTestRunResponse']>('/api/speedtests/run', { method: 'POST' }),
   getNotifications: () => request<NotificationConfigurationList>('/api/notifications'),
   saveNotifications: (configurations: ApiSchemas['NotificationConfigurationUpdateRequest'][]) =>
     request<NotificationConfigurationList>('/api/notifications', {

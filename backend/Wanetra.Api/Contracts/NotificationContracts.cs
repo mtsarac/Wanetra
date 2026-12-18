@@ -109,6 +109,6 @@ public sealed record NotificationConfigurationUpdateListRequest(
     IReadOnlyList<NotificationConfigurationUpdateRequest> Configurations);
 
 public sealed record NotificationTestRequest(
-    int? Id,
-    string? Provider,
-    string? ConfigurationJson);
+    int? Id = null,
+    string? Provider = null,
+    string? ConfigurationJson = null);

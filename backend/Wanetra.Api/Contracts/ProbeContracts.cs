@@ -38,13 +38,13 @@ public sealed record ProbeTargetResponse(
 }
 
 public sealed record ProbeTargetRequest(
-    string? Name,
-    string? Kind,
-    string? Role,
-    string? Target,
-    int? Port,
-    string? Resolver,
-    bool? Enabled)
+    string? Name = null,
+    string? Kind = null,
+    string? Role = null,
+    string? Target = null,
+    int? Port = null,
+    string? Resolver = null,
+    bool? Enabled = null)
 {
     public ProbeTargetInput ToInput() => new(Name, Kind, Role, Target, Port, Resolver, Enabled ?? true);
 }
