@@ -1,4 +1,5 @@
 using Wanetra.Api.Contracts;
+using Wanetra.Api.Errors;
 using Wanetra.Application.Notifications;
 
 namespace Wanetra.Api.Endpoints;
@@ -7,7 +8,7 @@ public static class NotificationEndpoints
 {
     public static IEndpointRouteBuilder MapNotificationEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var notifications = endpoints.MapGroup("/api/notifications");
+        var notifications = endpoints.MapGroup("/api/notifications").AddEndpointFilter<ApiExceptionFilter>();
 
         notifications.MapGet("", async (
             NotificationConfigurationService service,
@@ -22,19 +23,11 @@ public static class NotificationEndpoints
             NotificationConfigurationService service,
             CancellationToken cancellationToken) =>
         {
-            IReadOnlyList<Domain.NotificationConfiguration> saved;
-            try
-            {
-                saved = await service.SaveAsync(
-                    request.Configurations
-                        .Select(configuration => (configuration.Provider, configuration.Enabled, configuration.ConfigurationJson))
-                        .ToList(),
-                    cancellationToken);
-            }
-            catch (ArgumentException ex)
-            {
-                return Results.BadRequest(new ApiError("invalid_request", ex.Message));
-            }
+            var saved = await service.SaveAsync(
+                request.Configurations
+                    .Select(configuration => (configuration.Provider, configuration.Enabled, configuration.ConfigurationJson))
+                    .ToList(),
+                cancellationToken);
 
             return Results.Ok(NotificationConfigurationListResponse.From(saved));
         });
@@ -69,18 +62,7 @@ public static class NotificationEndpoints
                 return Results.BadRequest(new ApiError("invalid_request", "Provide id or provider with configurationJson."));
             }
 
-            try
-            {
-                await dispatcher.SendTestAsync(provider, configurationJson, cancellationToken);
-            }
-            catch (ArgumentException ex)
-            {
-                return Results.BadRequest(new ApiError("invalid_request", ex.Message));
-            }
-            catch (Exception)
-            {
-                return Results.Json(new ApiError("notification_failed", "Test notification failed."), statusCode: 502);
-            }
+            await dispatcher.SendTestAsync(provider, configurationJson, cancellationToken);
 
             return Results.Ok();
         });

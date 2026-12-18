@@ -111,7 +111,14 @@ public sealed class NotificationDispatcher(
             throw new ArgumentException($"Unknown provider: {providerName}", nameof(providerName));
         }
 
-        await provider.SendAsync(NotificationMessageBuilder.Test(provider.Name), configurationJson, cancellationToken);
+        try
+        {
+            await provider.SendAsync(NotificationMessageBuilder.Test(provider.Name), configurationJson, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            throw new NotificationDeliveryException("Test notification failed.", exception);
+        }
     }
 
     private async Task DispatchEventAsync(INotifiableEvent notifiable, CancellationToken cancellationToken)

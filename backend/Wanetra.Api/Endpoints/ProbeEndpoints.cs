@@ -1,4 +1,5 @@
 using Wanetra.Api.Contracts;
+using Wanetra.Api.Errors;
 using Wanetra.Application.Probes;
 using Wanetra.Domain;
 
@@ -19,28 +20,25 @@ public static class ProbeEndpoints
 
     public static IEndpointRouteBuilder MapProbeEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var probes = endpoints.MapGroup("/api/probes");
+        var probes = endpoints.MapGroup("/api/probes").AddEndpointFilter<ApiExceptionFilter>();
 
         probes.MapGet("/targets", async (ProbeTargetService service, CancellationToken cancellationToken) =>
             Results.Ok((await service.ListAsync(cancellationToken)).Select(ProbeTargetResponse.From).ToList()));
 
-        probes.MapPost("/targets", (ProbeTargetRequest? request, ProbeTargetService service, CancellationToken cancellationToken) =>
-            RunTargetCommand(async () =>
-            {
-                var created = await service.CreateAsync(Require(request).ToInput(), cancellationToken);
-                return Results.Created($"/api/probes/targets/{created.Id}", ProbeTargetResponse.From(created));
-            }));
+        probes.MapPost("/targets", async (ProbeTargetRequest? request, ProbeTargetService service, CancellationToken cancellationToken) =>
+        {
+            var created = await service.CreateAsync(Require(request).ToInput(), cancellationToken);
+            return Results.Created($"/api/probes/targets/{created.Id}", ProbeTargetResponse.From(created));
+        });
 
-        probes.MapPut("/targets/{id:int}", (int id, ProbeTargetRequest? request, ProbeTargetService service, CancellationToken cancellationToken) =>
-            RunTargetCommand(async () =>
-                Results.Ok(ProbeTargetResponse.From(await service.UpdateAsync(id, Require(request).ToInput(), cancellationToken)))));
+        probes.MapPut("/targets/{id:int}", async (int id, ProbeTargetRequest? request, ProbeTargetService service, CancellationToken cancellationToken) =>
+            Results.Ok(ProbeTargetResponse.From(await service.UpdateAsync(id, Require(request).ToInput(), cancellationToken))));
 
-        probes.MapDelete("/targets/{id:int}", (int id, ProbeTargetService service, CancellationToken cancellationToken) =>
-            RunTargetCommand(async () =>
-            {
-                await service.DeleteAsync(id, cancellationToken);
-                return Results.NoContent();
-            }));
+        probes.MapDelete("/targets/{id:int}", async (int id, ProbeTargetService service, CancellationToken cancellationToken) =>
+        {
+            await service.DeleteAsync(id, cancellationToken);
+            return Results.NoContent();
+        });
 
         probes.MapGet("/status", async (ProbeQueryService query, TimeProvider time, CancellationToken cancellationToken) =>
             Results.Ok(ConnectivityStatusResponse.From(await query.GetStatusAsync(cancellationToken), time.GetUtcNow().UtcDateTime)));
@@ -66,15 +64,8 @@ public static class ProbeEndpoints
 
             var end = ToUtc(to) ?? time.GetUtcNow().UtcDateTime;
             var start = ToUtc(from) ?? end.AddHours(-1);
-            try
-            {
-                return Results.Ok(ProbeSeriesResponse.Create(
-                    await query.GetSeriesAsync(targetId.Value, start, end, parsed, cancellationToken)));
-            }
-            catch (SeriesException exception)
-            {
-                return Results.BadRequest(new ApiError("invalid_request", exception.Message));
-            }
+            return Results.Ok(ProbeSeriesResponse.Create(
+                await query.GetSeriesAsync(targetId.Value, start, end, parsed, cancellationToken)));
         });
 
         endpoints.MapGet("/api/outages", async (
@@ -106,24 +97,6 @@ public static class ProbeEndpoints
 
     private static ProbeTargetRequest Require(ProbeTargetRequest? request) =>
         request ?? throw new ProbeTargetException(ProbeTargetErrorKind.Invalid, "A request body is required.");
-
-    private static async Task<IResult> RunTargetCommand(Func<Task<IResult>> command)
-    {
-        try
-        {
-            return await command();
-        }
-        catch (ProbeTargetException exception)
-        {
-            return exception.Kind switch
-            {
-                ProbeTargetErrorKind.NotFound => Results.NotFound(new ApiError("probe_target_not_found", exception.Message)),
-                ProbeTargetErrorKind.Duplicate => Results.Conflict(new ApiError("probe_target_duplicate", exception.Message)),
-                ProbeTargetErrorKind.LimitReached => Results.Conflict(new ApiError("probe_target_limit", exception.Message)),
-                _ => Results.BadRequest(new ApiError("invalid_request", exception.Message)),
-            };
-        }
-    }
 
     private static bool TryParseResolution(string? value, out SeriesResolution resolution)
     {

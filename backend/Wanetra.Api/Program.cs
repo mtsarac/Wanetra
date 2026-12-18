@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Diagnostics;
 using Wanetra.Application.Alerts;
 using Wanetra.Application.Auth;
 using Wanetra.Application.Probes;
 using Wanetra.Api.Auth;
 using Wanetra.Api.Endpoints;
 using Prometheus;
+using Wanetra.Api.Contracts;
 using Wanetra.Api.Prometheus;
 using Wanetra.Application;
 using Wanetra.Infrastructure;
@@ -63,6 +65,21 @@ builder.Services.AddHealthChecks()
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+app.Use(async (context, next) =>
+{
+    context.Response.Headers[ApiHeaders.RequestId] = context.TraceIdentifier;
+    await next(context);
+});
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+    var requestId = context.TraceIdentifier;
+    context.RequestServices.GetRequiredService<ILogger<Program>>()
+        .LogError(exception, "Unhandled exception for request {RequestId}", requestId);
+    context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+    context.Response.Headers[ApiHeaders.RequestId] = requestId;
+    await context.Response.WriteAsJsonAsync(new ApiError("internal_error", "An unexpected error occurred."));
+}));
 
 var metrics = app.Services.GetRequiredService<IPrometheusMetrics>();
 await app.Services.InitializeDatabaseAsync();
