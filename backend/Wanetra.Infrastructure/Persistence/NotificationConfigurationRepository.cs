@@ -1,14 +1,45 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Wanetra.Application.Notifications;
 using Wanetra.Domain;
 
 namespace Wanetra.Infrastructure.Persistence;
 
-internal sealed class NotificationConfigurationRepository(WanetraDbContext dbContext) : INotificationConfigurationRepository
+internal sealed class NotificationConfigurationRepository(
+    WanetraDbContext dbContext,
+    NotificationSecretProtector secretProtector,
+    ILogger<NotificationConfigurationRepository> logger) : INotificationConfigurationRepository
 {
-    public async Task<IReadOnlyList<NotificationConfiguration>> ListAsync(CancellationToken cancellationToken) =>
-        await dbContext.NotificationConfigurations
+    public async Task<IReadOnlyList<NotificationConfiguration>> ListAsync(CancellationToken cancellationToken)
+    {
+        var stored = await dbContext.NotificationConfigurations
+            .AsNoTracking()
             .OrderBy(configuration => configuration.Id)
             .ToListAsync(cancellationToken);
+        foreach (var configuration in stored)
+        {
+            configuration.ConfigurationJson = Unprotect(configuration);
+        }
+
+        return stored;
+    }
+
+    private string Unprotect(NotificationConfiguration configuration)
+    {
+        try
+        {
+            return secretProtector.Unprotect(configuration.Provider, configuration.ConfigurationJson);
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError(
+                exception,
+                "Notification secrets for {Provider} could not be decrypted. Clear and enter them again.",
+                configuration.Provider);
+            return secretProtector.Clear(configuration.Provider, configuration.ConfigurationJson);
+        }
+    }
+
     public async Task SaveAsync(IReadOnlyList<NotificationConfiguration> configurations, CancellationToken cancellationToken)
     {
         var stored = await dbContext.NotificationConfigurations.ToListAsync(cancellationToken);
@@ -17,22 +48,37 @@ internal sealed class NotificationConfigurationRepository(WanetraDbContext dbCon
             .Select(configuration => configuration.Id)
             .ToHashSet();
 
+        var created = new List<(NotificationConfiguration Input, NotificationConfiguration Entity)>();
         dbContext.NotificationConfigurations.RemoveRange(stored.Where(configuration => !retainedIds.Contains(configuration.Id)));
         foreach (var configuration in configurations)
         {
+            var protectedJson = secretProtector.Protect(configuration.Provider, configuration.ConfigurationJson);
             if (configuration.Id == 0)
             {
-                dbContext.NotificationConfigurations.Add(configuration);
+                var entity = new NotificationConfiguration
+                {
+                    Provider = configuration.Provider,
+                    Enabled = configuration.Enabled,
+                    ConfigurationJson = protectedJson,
+                    CreatedAt = configuration.CreatedAt,
+                    UpdatedAt = configuration.UpdatedAt,
+                };
+                dbContext.NotificationConfigurations.Add(entity);
+                created.Add((configuration, entity));
                 continue;
             }
 
             var existing = byId[configuration.Id];
             existing.Provider = configuration.Provider;
             existing.Enabled = configuration.Enabled;
-            existing.ConfigurationJson = configuration.ConfigurationJson;
+            existing.ConfigurationJson = protectedJson;
             existing.UpdatedAt = configuration.UpdatedAt;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        foreach (var (input, entity) in created)
+        {
+            input.Id = entity.Id;
+        }
     }
 }

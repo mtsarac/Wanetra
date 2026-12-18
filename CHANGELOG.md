@@ -22,6 +22,10 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 - Database upgrade removes notification deliveries that do not name exactly one target, since they violate the one-target rule, and logs their count and IDs at warning level. This migration keeps the NotificationDeliveries AUTOINCREMENT high-water mark, and the latest probe rollup buckets are read with one grouped query instead of one query per target.
 - Notification deliveries log only the provider name, status code and duration. The HTTP client request logs that printed the configured ntfy and webhook URLs, which can carry a secret in the path, are suppressed for those clients.
 
+### Security
+
+- ntfy passwords and tokens and webhook header values are encrypted at rest with ASP.NET Core Data Protection. The key ring lives in `/data/keys`, existing plaintext values are migrated on the first start, and `WANETRA_DATA_PROTECTION_CERTIFICATE` can protect the key ring with a certificate.
+
 ## [0.4.3] - 2026-11-05
 
 ### Changed
