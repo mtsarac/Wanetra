@@ -71,7 +71,7 @@ export type ConnectivityStatus = Omit<
 > & {
   state: ConnectivityState
   scope: OutageScope | null
-  layers: { gateway: LayerState; internet: LayerState; dns: LayerState }
+  layers: Record<keyof ApiSchemas['LayersResponse'], LayerState>
   activeOutage: Outage | null
 }
 

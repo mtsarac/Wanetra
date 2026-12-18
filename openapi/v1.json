@@ -89,6 +89,16 @@
         "tags": [
           "Wanetra.Api"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -132,6 +142,16 @@
           },
           "500": {
             "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden. State-changing requests must send the X-Wanetra-Request header.",
             "content": {
               "application/json": {
                 "schema": {
@@ -416,6 +436,16 @@
         "tags": [
           "Wanetra.Api"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "202": {
             "description": "Accepted",
@@ -466,6 +496,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -563,6 +596,16 @@
         "tags": [
           "Wanetra.Api"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -650,6 +693,16 @@
       "post": {
         "tags": [
           "Wanetra.Api"
+        ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "requestBody": {
           "content": {
@@ -739,6 +792,16 @@
         "tags": [
           "Wanetra.Api"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "No Content"
@@ -762,6 +825,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -770,6 +836,16 @@
       "post": {
         "tags": [
           "Wanetra.Api"
+        ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "requestBody": {
           "content": {
@@ -862,6 +938,16 @@
         "tags": [
           "Wanetra.Api"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -953,6 +1039,16 @@
         "tags": [
           "Wanetra.Api"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "No Content"
@@ -996,6 +1092,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -1004,6 +1103,16 @@
       "post": {
         "tags": [
           "Wanetra.Api"
+        ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -1055,12 +1164,25 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       },
       "delete": {
         "tags": [
           "Wanetra.Api"
+        ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
           "204": {
@@ -1105,6 +1227,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -1150,6 +1275,16 @@
       "put": {
         "tags": [
           "Wanetra.Api"
+        ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "requestBody": {
           "content": {
@@ -1239,6 +1374,16 @@
         "tags": [
           "SpeedTestEndpoints"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "202": {
             "description": "Accepted",
@@ -1289,6 +1434,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -1611,6 +1759,16 @@
         "tags": [
           "ScheduleEndpoints"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1787,6 +1945,16 @@
         "tags": [
           "Wanetra.Api"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1884,6 +2052,14 @@
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -1992,6 +2168,14 @@
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2217,6 +2401,16 @@
         "tags": [
           "Wanetra.Api"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2257,6 +2451,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Bad Request. The body is empty when the request cannot be bound."
           }
         }
       }
@@ -2337,6 +2534,14 @@
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2435,6 +2640,14 @@
               "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": "integer",
               "format": "int64"
+            }
+          },
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2609,6 +2822,16 @@
         "tags": [
           "Wanetra.Api"
         ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2680,6 +2903,16 @@
       "post": {
         "tags": [
           "Wanetra.Api"
+        ],
+        "parameters": [
+          {
+            "name": "X-Wanetra-Request",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "requestBody": {
           "content": {
@@ -2916,13 +3149,6 @@
         "required": [
           "name",
           "enabled",
-          "minDownloadMbps",
-          "minUploadMbps",
-          "maxLatencyMs",
-          "maxJitterMs",
-          "maxPacketLossPercent",
-          "downloadBaselineDropPercent",
-          "uploadBaselineDropPercent",
           "consecutiveFailuresRequired",
           "consecutiveRecoveriesRequired"
         ],
@@ -2933,6 +3159,22 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "consecutiveFailuresRequired": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "consecutiveRecoveriesRequired": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           },
           "minDownloadMbps": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
@@ -2996,22 +3238,6 @@
               "string"
             ],
             "format": "double"
-          },
-          "consecutiveFailuresRequired": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "consecutiveRecoveriesRequired": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
           }
         }
       },

@@ -86,40 +86,76 @@ builder.Services.AddOpenApi(options =>
     });
     options.AddDocumentTransformer((document, _, _) =>
     {
-        var operations = document.Paths?
-            .Values.SelectMany(path => path.Operations?.Values ?? Enumerable.Empty<OpenApiOperation>()) ?? [];
-        foreach (var operation in operations)
+        foreach (var (path, pathItem) in document.Paths ?? [])
         {
-            if (operation.Responses is not { } responses)
+            foreach (var (method, operation) in pathItem.Operations ?? [])
             {
-                continue;
-            }
-
-            var hasRequestBody = operation.RequestBody is not null;
-            if (hasRequestBody && !responses.ContainsKey("415"))
-            {
-                responses["415"] = new OpenApiResponse
+                if (operation.Responses is not { } responses)
                 {
-                    Description = "Unsupported Media Type. Send the body as application/json.",
-                };
-            }
+                    continue;
+                }
 
-            if (!hasRequestBody && (operation.Parameters?.Count ?? 0) == 0)
-            {
-                continue;
-            }
-
-            if (!responses.TryGetValue("400", out var badRequest))
-            {
-                responses["400"] = new OpenApiResponse
+                var isMutation = path.StartsWith("/api", StringComparison.Ordinal)
+                    && !HttpMethods.IsGet(method.Method)
+                    && !HttpMethods.IsHead(method.Method)
+                    && !HttpMethods.IsOptions(method.Method);
+                if (isMutation)
                 {
-                    Description = "Bad Request. The body is empty when the request cannot be bound.",
-                };
-            }
-            else if (badRequest is OpenApiResponse { Content.Count: > 0 } response)
-            {
-                response.Description =
-                    "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.";
+                    operation.Parameters ??= [];
+                    if (!operation.Parameters.Any(parameter =>
+                        string.Equals(parameter.Name, AuthMiddleware.CsrfHeader, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        operation.Parameters.Add(new OpenApiParameter
+                        {
+                            Name = AuthMiddleware.CsrfHeader,
+                            In = ParameterLocation.Header,
+                            Required = true,
+                            Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                        });
+                    }
+
+                    if (!responses.ContainsKey("403"))
+                    {
+                        responses["403"] = new OpenApiResponse
+                        {
+                            Description = "Forbidden. State-changing requests must send the X-Wanetra-Request header.",
+                            Content = new Dictionary<string, OpenApiMediaType>
+                            {
+                                ["application/json"] = new OpenApiMediaType
+                                {
+                                    Schema = new OpenApiSchemaReference("ApiError", document),
+                                },
+                            },
+                        };
+                    }
+                }
+
+                var hasRequestBody = operation.RequestBody is not null;
+                if (hasRequestBody && !responses.ContainsKey("415"))
+                {
+                    responses["415"] = new OpenApiResponse
+                    {
+                        Description = "Unsupported Media Type. Send the body as application/json.",
+                    };
+                }
+
+                if (!hasRequestBody && (operation.Parameters?.Count ?? 0) == 0)
+                {
+                    continue;
+                }
+
+                if (!responses.TryGetValue("400", out var badRequest))
+                {
+                    responses["400"] = new OpenApiResponse
+                    {
+                        Description = "Bad Request. The body is empty when the request cannot be bound.",
+                    };
+                }
+                else if (badRequest is OpenApiResponse { Content.Count: > 0 } response)
+                {
+                    response.Description =
+                        "Bad Request. An empty body means the request could not be bound; otherwise the body is an ApiError.";
+                }
             }
         }
 

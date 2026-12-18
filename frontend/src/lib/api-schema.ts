@@ -112,7 +112,9 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -142,6 +144,15 @@ export interface paths {
                 };
                 /** @description Unauthorized */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Forbidden. State-changing requests must send the X-Wanetra-Request header. */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -489,7 +500,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -503,6 +516,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["LanScanResponse"];
                     };
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Unauthorized */
                 401: {
@@ -666,7 +686,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -757,7 +779,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -848,7 +872,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -856,6 +882,13 @@ export interface paths {
             responses: {
                 /** @description No Content */
                 204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -899,7 +932,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -997,7 +1032,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1095,7 +1132,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1103,6 +1142,13 @@ export interface paths {
             responses: {
                 /** @description No Content */
                 204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1164,7 +1210,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1178,6 +1226,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["MetricsTokenResponse"];
                     };
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Unauthorized */
                 401: {
@@ -1220,7 +1275,9 @@ export interface paths {
         delete: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1228,6 +1285,13 @@ export interface paths {
             responses: {
                 /** @description No Content */
                 204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1324,7 +1388,9 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1416,7 +1482,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1430,6 +1498,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["SpeedTestRunResponse"];
                     };
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Unauthorized */
                 401: {
@@ -1788,7 +1863,9 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1972,7 +2049,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -2062,7 +2141,9 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path: {
                     id: number;
                 };
@@ -2150,7 +2231,9 @@ export interface paths {
         delete: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path: {
                     id: number;
                 };
@@ -2400,7 +2483,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -2414,6 +2499,13 @@ export interface paths {
                     content: {
                         "application/json": components["schemas"]["MarkKnownResponse"];
                     };
+                };
+                /** @description Bad Request. The body is empty when the request cannot be bound. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
                 /** @description Unauthorized */
                 401: {
@@ -2516,7 +2608,9 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path: {
                     id: number;
                 };
@@ -2595,7 +2689,9 @@ export interface paths {
         delete: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path: {
                     id: number;
                 };
@@ -2781,7 +2877,9 @@ export interface paths {
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -2864,7 +2962,9 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header: {
+                    "X-Wanetra-Request": string;
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -2998,24 +3098,24 @@ export interface components {
         AlertRuleUpdateRequest: {
             name: string;
             enabled: boolean;
-            /** Format: double */
-            minDownloadMbps: null | number | string;
-            /** Format: double */
-            minUploadMbps: null | number | string;
-            /** Format: double */
-            maxLatencyMs: null | number | string;
-            /** Format: double */
-            maxJitterMs: null | number | string;
-            /** Format: double */
-            maxPacketLossPercent: null | number | string;
-            /** Format: double */
-            downloadBaselineDropPercent: null | number | string;
-            /** Format: double */
-            uploadBaselineDropPercent: null | number | string;
             /** Format: int32 */
             consecutiveFailuresRequired: number | string;
             /** Format: int32 */
             consecutiveRecoveriesRequired: number | string;
+            /** Format: double */
+            minDownloadMbps?: null | number | string;
+            /** Format: double */
+            minUploadMbps?: null | number | string;
+            /** Format: double */
+            maxLatencyMs?: null | number | string;
+            /** Format: double */
+            maxJitterMs?: null | number | string;
+            /** Format: double */
+            maxPacketLossPercent?: null | number | string;
+            /** Format: double */
+            downloadBaselineDropPercent?: null | number | string;
+            /** Format: double */
+            uploadBaselineDropPercent?: null | number | string;
         };
         ApiError: {
             code: string;

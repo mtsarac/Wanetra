@@ -36,15 +36,15 @@ public sealed record AlertRuleResponse(
 public sealed record AlertRuleUpdateRequest(
     string Name,
     bool Enabled,
-    double? MinDownloadMbps,
-    double? MinUploadMbps,
-    double? MaxLatencyMs,
-    double? MaxJitterMs,
-    double? MaxPacketLossPercent,
-    double? DownloadBaselineDropPercent,
-    double? UploadBaselineDropPercent,
     int ConsecutiveFailuresRequired,
-    int ConsecutiveRecoveriesRequired);
+    int ConsecutiveRecoveriesRequired,
+    double? MinDownloadMbps = null,
+    double? MinUploadMbps = null,
+    double? MaxLatencyMs = null,
+    double? MaxJitterMs = null,
+    double? MaxPacketLossPercent = null,
+    double? DownloadBaselineDropPercent = null,
+    double? UploadBaselineDropPercent = null);
 
 public sealed record NotificationDeliveryResponse(
     string Provider,

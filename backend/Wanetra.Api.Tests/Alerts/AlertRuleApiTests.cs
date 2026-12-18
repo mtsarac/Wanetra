@@ -27,15 +27,15 @@ public class AlertRuleApiTests
         var request = new AlertRuleUpdateRequest(
             "WAN health",
             true,
+            3,
+            2,
             100,
             null,
             50,
             10,
             5,
             30,
-            null,
-            3,
-            2);
+            null);
         var savedResponse = await client.PutAsJsonAsync("/api/alerts/rule", request);
         var saved = await savedResponse.Content.ReadFromJsonAsync<AlertRuleResponse>();
 
@@ -83,15 +83,15 @@ public class AlertRuleApiTests
         var update = new AlertRuleUpdateRequest(
             rule.Name,
             false,
+            rule.ConsecutiveFailuresRequired,
+            rule.ConsecutiveRecoveriesRequired,
             rule.MinDownloadMbps,
             rule.MinUploadMbps,
             rule.MaxLatencyMs,
             rule.MaxJitterMs,
             rule.MaxPacketLossPercent,
             rule.DownloadBaselineDropPercent,
-            rule.UploadBaselineDropPercent,
-            rule.ConsecutiveFailuresRequired,
-            rule.ConsecutiveRecoveriesRequired);
+            rule.UploadBaselineDropPercent);
         var disabled = await client.PutAsJsonAsync("/api/alerts/rule", update);
         Assert.Equal(HttpStatusCode.OK, disabled.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/alerts/active")).StatusCode);
@@ -121,15 +121,15 @@ public class AlertRuleApiTests
         var request = new AlertRuleUpdateRequest(
             "WAN health",
             true,
+            0,
+            1,
             -1,
             null,
             null,
             null,
             101,
             null,
-            null,
-            0,
-            1);
+            null);
 
         var response = await client.PutAsJsonAsync("/api/alerts/rule", request);
 
