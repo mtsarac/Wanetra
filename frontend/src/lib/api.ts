@@ -1,6 +1,6 @@
 import type { components } from './api-schema'
 
-export type ApiSchemas = components['schemas']
+type ApiSchemas = components['schemas']
 
 export type SpeedTestResult = {
   id: number
@@ -283,7 +283,7 @@ export type Device = {
   lastStateChangeAt: string
 }
 
-export type DeviceUpdate = { name?: string; known?: boolean; watch?: boolean }
+export type DeviceUpdate = ApiSchemas['DeviceUpdateRequest']
 
 export type DeviceEvent = {
   id: number

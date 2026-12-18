@@ -3,6 +3,8 @@ set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 port=${WANETRA_OPENAPI_PORT:-5180}
+ready_attempts=240
+ready_interval_seconds=1
 work_dir=$(mktemp -d)
 api_pid=
 
@@ -21,7 +23,7 @@ WANETRA_DATA_PATH="$work_dir/data" WANETRA_AUTH=disabled ASPNETCORE_URLS="http:/
 api_pid=$!
 
 ready=false
-for _ in $(seq 1 240); do
+for _ in $(seq 1 "$ready_attempts"); do
   if curl --fail --silent "http://127.0.0.1:$port/health" >/dev/null 2>&1; then
     ready=true
     break
@@ -30,7 +32,7 @@ for _ in $(seq 1 240); do
     cat "$work_dir/api.log" >&2
     exit 1
   fi
-  sleep 1
+  sleep "$ready_interval_seconds"
 done
 if [[ "$ready" != true ]]; then
   cat "$work_dir/api.log" >&2
