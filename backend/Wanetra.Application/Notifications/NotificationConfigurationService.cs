@@ -56,7 +56,7 @@ public sealed class NotificationConfigurationService(
                 Enabled = configuration.Enabled,
                 ConfigurationJson = json,
                 SecretsUnreadable = existing?.SecretsUnreadable == true
-                    && secretProtector.HasProtectedValue(configuration.Provider, json),
+                    && secretProtector.RetainsUnreadableSecret(configuration.Provider, json, existing.ConfigurationJson),
                 CreatedAt = existing?.CreatedAt ?? now,
                 UpdatedAt = now,
             });

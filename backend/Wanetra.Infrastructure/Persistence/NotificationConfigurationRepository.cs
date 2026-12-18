@@ -62,7 +62,8 @@ internal sealed class NotificationConfigurationRepository(
             var protectedJson = secretProtector.Protect(
                 configuration.Provider,
                 configuration.ConfigurationJson,
-                storedJson);
+                storedJson,
+                configuration.SecretsUnreadable);
             if (configuration.Id == 0)
             {
                 var entity = new NotificationConfiguration

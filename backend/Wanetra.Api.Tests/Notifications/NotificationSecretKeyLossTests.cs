@@ -349,6 +349,170 @@ public class NotificationSecretKeyLossTests
         return services.BuildServiceProvider();
     }
 
+    [Fact]
+    public async Task Saving_with_unreadable_secrets_preserves_case_distinct_webhook_headers_by_exact_path()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var originalKeys = Path.Combine(dataPath, "keys-original");
+        var replacedKeys = Path.Combine(dataPath, "keys-replaced");
+        try
+        {
+            using (var provider = BuildProvider(databasePath, originalKeys))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                db.NotificationConfigurations.Add(NewConfiguration(
+                    """{"url":"https://example.com/hook","headers":{"X-Fixture":"fixture-a","x-fixture":"fixture-b"}}""",
+                    "webhook"));
+                await db.SaveChangesAsync();
+                await provider.MigrateNotificationSecretsAsync();
+            }
+
+            using (var provider = BuildProvider(databasePath, replacedKeys))
+            {
+                await provider.MigrateNotificationSecretsAsync();
+                await using var scope = provider.CreateAsyncScope();
+                var service = scope.ServiceProvider.GetRequiredService<NotificationConfigurationService>();
+                var saved = await service.SaveAsync(
+                [
+                    ("webhook", true, """{"url":"https://example.com/hook"}""")
+                ], CancellationToken.None);
+                Assert.True(Assert.Single(saved).SecretsUnreadable);
+            }
+
+            using (var provider = BuildProvider(databasePath, originalKeys))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var configuration = Assert.Single(await scope.ServiceProvider
+                    .GetRequiredService<INotificationConfigurationRepository>()
+                    .ListAsync(CancellationToken.None));
+                Assert.False(configuration.SecretsUnreadable);
+                using var document = JsonDocument.Parse(configuration.ConfigurationJson);
+                var headers = document.RootElement.GetProperty("headers");
+                Assert.Equal("fixture-a", headers.GetProperty("X-Fixture").GetString());
+                Assert.Equal("fixture-b", headers.GetProperty("x-fixture").GetString());
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Saving_a_value_equal_to_readable_stored_ciphertext_encrypts_it()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var keysPath = Path.Combine(dataPath, "keys");
+        try
+        {
+            string storedCiphertext;
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                db.NotificationConfigurations.Add(NewConfiguration(
+                    """{"url":"https://example.com/hook","headers":{"X-Token":"original-secret"}}""",
+                    "webhook"));
+                await db.SaveChangesAsync();
+                await provider.MigrateNotificationSecretsAsync();
+                storedCiphertext = (await db.NotificationConfigurations.AsNoTracking().SingleAsync())
+                    .ConfigurationJson;
+            }
+
+            string headerCiphertext;
+            using (var document = JsonDocument.Parse(storedCiphertext))
+            {
+                headerCiphertext = document.RootElement.GetProperty("headers").GetProperty("X-Token").GetString()!;
+            }
+
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var service = scope.ServiceProvider.GetRequiredService<NotificationConfigurationService>();
+                var saved = await service.SaveAsync(
+                [
+                    ("webhook", true, "{\"url\":\"https://example.com/hook\",\"headers\":{\"X-Token\":\"" + headerCiphertext + "\"}}")
+                ], CancellationToken.None);
+                Assert.False(Assert.Single(saved).SecretsUnreadable);
+            }
+
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var protector = scope.ServiceProvider.GetRequiredService<ISecretProtector>();
+                var row = await scope.ServiceProvider.GetRequiredService<WanetraDbContext>()
+                    .NotificationConfigurations.AsNoTracking().SingleAsync();
+                using var document = JsonDocument.Parse(row.ConfigurationJson);
+                var stored = document.RootElement.GetProperty("headers").GetProperty("X-Token").GetString();
+                Assert.NotEqual(headerCiphertext, stored);
+                Assert.Equal(headerCiphertext, protector.Unprotect(stored!));
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Replacing_every_unreadable_secret_clears_SecretsUnreadable_without_prefix_matching()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var originalKeys = Path.Combine(dataPath, "keys-original");
+        var replacedKeys = Path.Combine(dataPath, "keys-replaced");
+        try
+        {
+            using (var provider = BuildProvider(databasePath, originalKeys))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                db.NotificationConfigurations.Add(NewConfiguration(
+                    """{"serverUrl":"https://ntfy.sh","topic":"t","password":"old-password"}"""));
+                await db.SaveChangesAsync();
+                await provider.MigrateNotificationSecretsAsync();
+            }
+
+            using (var provider = BuildProvider(databasePath, replacedKeys))
+            {
+                await provider.MigrateNotificationSecretsAsync();
+                await using var scope = provider.CreateAsyncScope();
+                var service = scope.ServiceProvider.GetRequiredService<NotificationConfigurationService>();
+                var saved = await service.SaveAsync(
+                [
+                    ("ntfy", true, """{"serverUrl":"https://ntfy.sh","topic":"t","password":"new-password","token":"enc:v1:looks-protected"}""")
+                ], CancellationToken.None);
+                var configuration = Assert.Single(saved);
+                Assert.False(configuration.SecretsUnreadable);
+
+                var protector = scope.ServiceProvider.GetRequiredService<ISecretProtector>();
+                var row = await scope.ServiceProvider.GetRequiredService<WanetraDbContext>()
+                    .NotificationConfigurations.AsNoTracking().SingleAsync();
+                using var document = JsonDocument.Parse(row.ConfigurationJson);
+                Assert.Equal("new-password", protector.Unprotect(document.RootElement.GetProperty("password").GetString()!));
+                Assert.Equal(
+                    "enc:v1:looks-protected",
+                    protector.Unprotect(document.RootElement.GetProperty("token").GetString()!));
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
     private static string NewTempPath() =>
         Path.Combine(Path.GetTempPath(), $"wanetra-keyloss-tests-{Guid.NewGuid():N}");
 }

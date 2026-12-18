@@ -209,14 +209,4 @@ public class NotificationSecretProtectionTests
         Assert.Equal("second-secret", roundTripped.GetProperty("Headers").GetProperty("X-Token").GetString());
     }
 
-    [Fact]
-    public void HasProtectedValue_flags_ciphertext_residue_only_in_secret_fields()
-    {
-        var protector = CreateProtector();
-
-        Assert.True(protector.HasProtectedValue("ntfy", """{"password":"enc:v1:not-valid"}"""));
-        Assert.False(protector.HasProtectedValue("ntfy", """{"serverUrl":"https://example.com/enc:v1:not-valid"}"""));
-        Assert.True(protector.HasProtectedValue("webhook", """{"url":"https://example.com","headers":{"X-Token":"enc:v1:x"}}"""));
-        Assert.False(protector.HasProtectedValue("webhook", """{"url":"https://example.com/enc:v1:x","headers":{"X-Trace":"1"}}"""));
-    }
 }
