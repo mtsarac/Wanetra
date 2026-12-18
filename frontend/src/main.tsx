@@ -6,9 +6,9 @@ import '@fontsource-variable/jetbrains-mono'
 import { applyTheme, readTheme } from './lib/theme'
 import AuthGate from './auth/AuthGate'
 import AlertSettings from './AlertSettings'
-import App from './App.tsx'
 import AppShell from './AppShell'
 import ConnectivityPage from './connectivity/ConnectivityPage'
+import DashboardPage from './dashboard/DashboardPage'
 import DevicesPage from './devices/DevicesPage'
 import HistoryPage from './HistoryPage'
 import NotificationsPanel from './Notifications'
@@ -30,7 +30,7 @@ const router = createBrowserRouter([
     path: '/',
     element: <AppShell />,
     children: [
-      { index: true, element: <App /> },
+      { index: true, element: <DashboardPage /> },
       { path: 'connectivity', element: <ConnectivityPage /> },
       { path: 'devices', element: <DevicesPage /> },
       { path: 'history', element: <HistoryPage /> },

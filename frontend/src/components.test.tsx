@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import AlertSettings from './AlertSettings'
-import App from './App'
+import DashboardPage from './dashboard/DashboardPage'
 import AppShell from './AppShell'
 import HistoryPage from './HistoryPage'
 import NotificationsPanel from './Notifications'
@@ -222,7 +222,7 @@ describe('dashboard', () => {
       .mockResolvedValue({ state: 'running', trigger: 'manual', startedAt: '2026-09-21T12:00:00Z', errorMessage: null })
     vi.spyOn(api, 'runSpeedTest').mockResolvedValue({ status: 'running' })
     const user = userEvent.setup()
-    renderWithClient(<MemoryRouter><App /></MemoryRouter>)
+    renderWithClient(<MemoryRouter><DashboardPage /></MemoryRouter>)
 
     await user.click(await screen.findByRole('button', { name: 'Run speed test' }))
     expect(await screen.findByRole('button', { name: 'Running…' })).toBeTruthy()
@@ -232,7 +232,7 @@ describe('dashboard', () => {
   it('renders dashboard API errors', async () => {
     setupDashboard()
     vi.spyOn(api, 'getLatest').mockRejectedValue(new Error('Latest result unavailable'))
-    renderWithClient(<MemoryRouter><App /></MemoryRouter>)
+    renderWithClient(<MemoryRouter><DashboardPage /></MemoryRouter>)
     expect((await screen.findByRole('alert')).textContent).toContain('Latest result unavailable')
   })
 
@@ -265,7 +265,7 @@ describe('dashboard', () => {
       totalCount: 1,
       totalPages: 1,
     })
-    renderWithClient(<MemoryRouter><App /></MemoryRouter>)
+    renderWithClient(<MemoryRouter><DashboardPage /></MemoryRouter>)
     expect(await screen.findByRole('figure', { name: 'Throughput history figure' })).toBeTruthy()
     expect(await screen.findByRole('figure', { name: 'Connection quality figure' })).toBeTruthy()
     expect(screen.getByText('Throughput measurement summary')).toBeTruthy()
