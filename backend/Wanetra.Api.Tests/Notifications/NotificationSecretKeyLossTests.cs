@@ -1,3 +1,5 @@
+using System.Net;
+using Microsoft.Extensions.Logging.Abstractions;
 using Wanetra.Infrastructure.Notifications;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
@@ -771,6 +773,76 @@ public class NotificationSecretKeyLossTests
         {
             SqliteConnection.ClearAllPools();
             Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_blank_headers_save_keeps_the_headers_the_webhook_actually_sends()
+    {
+        var dataPath = NewTempPath();
+        Directory.CreateDirectory(dataPath);
+        var databasePath = Path.Combine(dataPath, "wanetra.db");
+        var keysPath = Path.Combine(dataPath, "keys");
+        try
+        {
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<WanetraDbContext>();
+                await db.Database.MigrateAsync();
+                db.NotificationConfigurations.Add(NewConfiguration(
+                    """{"url":"https://example.com/hook","Headers":{"X-Token":"stored-a"},"headers":{"X-Token":"stored-b"}}""",
+                    "webhook"));
+                await db.SaveChangesAsync();
+                await provider.MigrateNotificationSecretsAsync();
+            }
+
+            using (var provider = BuildProvider(databasePath, keysPath))
+            {
+                await using var scope = provider.CreateAsyncScope();
+                var repository = scope.ServiceProvider
+                    .GetRequiredService<INotificationConfigurationRepository>();
+                var before = Assert.Single(await repository.ListAsync(CancellationToken.None));
+                Assert.Equal("stored-b", SendAndReadHeader(before.ConfigurationJson));
+
+                await scope.ServiceProvider.GetRequiredService<NotificationConfigurationService>()
+                    .SaveAsync(
+                    [
+                        ("webhook", true, """{"url":"https://example.com/hook","headers":""}""")
+                    ], CancellationToken.None);
+
+                var after = Assert.Single(await repository.ListAsync(CancellationToken.None));
+                Assert.Equal("stored-b", SendAndReadHeader(after.ConfigurationJson));
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dataPath, recursive: true);
+        }
+    }
+
+    private static string SendAndReadHeader(string configurationJson)
+    {
+        var handler = new RecordingHttpHandler();
+        var webhook = new WebhookNotificationProvider(
+            new HttpClient(handler),
+            NullLogger<WebhookNotificationProvider>.Instance);
+        webhook.SendAsync(NotificationMessageBuilder.Test("webhook"), configurationJson, CancellationToken.None)
+            .GetAwaiter().GetResult();
+        return handler.Requests.Single().Headers.GetValues("X-Token").Single();
+    }
+
+    private sealed class RecordingHttpHandler : HttpMessageHandler
+    {
+        public List<HttpRequestMessage> Requests { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
         }
     }
 

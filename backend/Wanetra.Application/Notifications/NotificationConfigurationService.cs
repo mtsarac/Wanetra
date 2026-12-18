@@ -131,14 +131,23 @@ public sealed class NotificationConfigurationService(
             return updateJson;
         }
 
+        var merged = new JsonObject();
         foreach (var (key, storedValue) in stored)
         {
-            if (!update.TryGetPropertyValue(key, out var updatedValue) || NotificationJson.IsBlank(updatedValue))
+            merged[key] = update.TryGetPropertyValue(key, out var updatedValue)
+                && !NotificationJson.IsBlank(updatedValue)
+                ? updatedValue?.DeepClone()
+                : storedValue?.DeepClone();
+        }
+
+        foreach (var (key, updatedValue) in update)
+        {
+            if (!stored.TryGetPropertyValue(key, out _))
             {
-                update[key] = storedValue?.DeepClone();
+                merged[key] = updatedValue?.DeepClone();
             }
         }
 
-        return update.ToJsonString();
+        return merged.ToJsonString();
     }
 }

@@ -173,17 +173,25 @@ describe('notification settings', () => {
     expect((await screen.findByRole('status')).textContent).toContain('Test notification sent.')
   })
 
-  it('warns that stored secrets are unreadable and must be entered again', async () => {
+  it('names the channels with unreadable secrets and how to recover them', async () => {
     vi.spyOn(api, 'getNotifications').mockResolvedValue({ configurations: [
       {
         id: 7, provider: 'ntfy', enabled: true, hasConfiguration: true, updatedAt: '',
         serverUrl: 'https://ntfy.sh', topic: 'wanetra', priority: 'default', tags: null,
         method: null, hasUrl: false, hasHeaders: false, hasCredentials: true, secretsUnreadable: true,
       },
+      {
+        id: 8, provider: 'webhook', enabled: true, hasConfiguration: true, updatedAt: '',
+        serverUrl: null, topic: null, priority: null, tags: null,
+        method: 'POST', hasUrl: true, hasHeaders: false, hasCredentials: false, secretsUnreadable: true,
+      },
     ] })
     renderWithClient(<NotificationsPanel />)
 
-    expect((await screen.findByRole('alert')).textContent).toContain('re-enter')
+    const alert = (await screen.findByRole('alert')).textContent ?? ''
+    expect(alert).toContain('ntfy and webhook')
+    expect(alert).toContain('key ring that contains every key used to encrypt them')
+    expect(alert).toContain('re-enter the affected secrets')
   })
 })
 

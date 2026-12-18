@@ -72,7 +72,8 @@ export default function NotificationsPanel() {
   const ntfyEnabled = ntfyOverride ?? ntfyStored?.enabled ?? false
   const webhookEnabled = webhookOverride ?? webhookStored?.enabled ?? false
 
-  const secretsUnreadable = stored.data?.configurations.some((item) => item.secretsUnreadable) ?? false
+  const unreadableProviders = (stored.data?.configurations ?? []).filter((item) => item.secretsUnreadable).map((item) => item.provider)
+  const secretsUnreadable = unreadableProviders.length > 0
 
   const save = useMutation({
     mutationFn: () => api.saveNotifications([
@@ -122,7 +123,7 @@ export default function NotificationsPanel() {
         </div>
         {secretsUnreadable && (
           <div className="error" role="alert">
-            Stored secrets cannot be decrypted, so notifications will not be sent until you re-enter them and save. Restoring the original key ring makes them readable again without re-entering anything.
+            Stored secrets for {unreadableProviders.join(' and ')} cannot be decrypted, so those notifications will not be sent. Restore a key ring that contains every key used to encrypt them, or re-enter the affected secrets and save.
           </div>
         )}
         {message && (
