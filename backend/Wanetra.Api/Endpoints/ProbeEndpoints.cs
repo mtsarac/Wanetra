@@ -23,25 +23,48 @@ public static class ProbeEndpoints
         var probes = endpoints.MapGroup("/api/probes");
 
         probes.MapGet("/targets", async (ProbeTargetService service, CancellationToken cancellationToken) =>
-            Results.Ok((await service.ListAsync(cancellationToken)).Select(ProbeTargetResponse.From).ToList()));
+            Results.Ok((await service.ListAsync(cancellationToken)).Select(ProbeTargetResponse.From).ToList()))
+            .Produces<ProbeTargetResponse[]>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         probes.MapPost("/targets", async (ProbeTargetRequest? request, ProbeTargetService service, CancellationToken cancellationToken) =>
         {
             var created = await service.CreateAsync(Require(request).ToInput(), cancellationToken);
             return Results.Created($"/api/probes/targets/{created.Id}", ProbeTargetResponse.From(created));
-        }).AddEndpointFilter<ApiExceptionFilter>();
+        }).Produces<ProbeTargetResponse>(StatusCodes.Status201Created)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError)
+            .AddEndpointFilter<ApiExceptionFilter>();
 
         probes.MapPut("/targets/{id:int}", async (int id, ProbeTargetRequest? request, ProbeTargetService service, CancellationToken cancellationToken) =>
-            Results.Ok(ProbeTargetResponse.From(await service.UpdateAsync(id, Require(request).ToInput(), cancellationToken)))).AddEndpointFilter<ApiExceptionFilter>();
+            Results.Ok(ProbeTargetResponse.From(await service.UpdateAsync(id, Require(request).ToInput(), cancellationToken))))
+            .Produces<ProbeTargetResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces<ApiError>(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError)
+            .AddEndpointFilter<ApiExceptionFilter>();
 
         probes.MapDelete("/targets/{id:int}", async (int id, ProbeTargetService service, CancellationToken cancellationToken) =>
         {
             await service.DeleteAsync(id, cancellationToken);
             return Results.NoContent();
-        }).AddEndpointFilter<ApiExceptionFilter>();
+        }).Produces(StatusCodes.Status204NoContent)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces<ApiError>(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError)
+            .AddEndpointFilter<ApiExceptionFilter>();
 
         probes.MapGet("/status", async (ProbeQueryService query, TimeProvider time, CancellationToken cancellationToken) =>
-            Results.Ok(ConnectivityStatusResponse.From(await query.GetStatusAsync(cancellationToken), time.GetUtcNow().UtcDateTime)));
+            Results.Ok(ConnectivityStatusResponse.From(await query.GetStatusAsync(cancellationToken), time.GetUtcNow().UtcDateTime)))
+            .Produces<ConnectivityStatusResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         probes.MapGet("/series", async (
             int? targetId,
@@ -66,7 +89,11 @@ public static class ProbeEndpoints
             var start = ToUtc(from) ?? end.AddHours(-1);
             return Results.Ok(ProbeSeriesResponse.Create(
                 await query.GetSeriesAsync(targetId.Value, start, end, parsed, cancellationToken)));
-        }).AddEndpointFilter<ApiExceptionFilter>();
+        }).Produces<ProbeSeriesResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError)
+            .AddEndpointFilter<ApiExceptionFilter>();
 
         endpoints.MapGet("/api/outages", async (
             int? count,
@@ -79,7 +106,9 @@ public static class ProbeEndpoints
             return Results.Ok((await outages.GetRecentOutagesAsync(take, cancellationToken))
                 .Select(outage => OutageResponse.From(outage, now))
                 .ToList());
-        });
+        }).Produces<OutageResponse[]>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         endpoints.MapGet("/api/uptime", async (string? range, ProbeQueryService query, CancellationToken cancellationToken) =>
         {
@@ -90,7 +119,10 @@ public static class ProbeEndpoints
             }
 
             return Results.Ok(UptimeResponse.Create(key.ToLowerInvariant(), await query.GetUptimeAsync(window, cancellationToken)));
-        });
+        }).Produces<UptimeResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         return endpoints;
     }

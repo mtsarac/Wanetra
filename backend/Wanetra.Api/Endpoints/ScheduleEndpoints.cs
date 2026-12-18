@@ -12,9 +12,22 @@ public static class ScheduleEndpoints
     {
         var schedule = endpoints.MapGroup("/api/schedule");
 
-        schedule.MapGet("", Get).AddEndpointFilter<ApiExceptionFilter>();
-        schedule.MapPut("", Update).AddEndpointFilter<ApiExceptionFilter>();
-        schedule.MapGet("/next-runs", GetNextRuns).AddEndpointFilter<ApiExceptionFilter>();
+        schedule.MapGet("", Get).AddEndpointFilter<ApiExceptionFilter>()
+            .Produces<ScheduleResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
+        schedule.MapPut("", Update).AddEndpointFilter<ApiExceptionFilter>()
+            .Produces<ScheduleResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
+        schedule.MapGet("/next-runs", GetNextRuns).AddEndpointFilter<ApiExceptionFilter>()
+            .Produces<ScheduleNextRunsResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         return endpoints;
     }

@@ -87,3 +87,5 @@ public sealed record LanStatusResponse(
 }
 
 public sealed record MarkKnownResponse(int Updated);
+
+public sealed record LanScanResponse(string Status);

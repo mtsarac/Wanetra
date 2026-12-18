@@ -2,40 +2,11 @@ import type { components } from './api-schema'
 
 type ApiSchemas = components['schemas']
 
-export type SpeedTestResult = {
-  id: number
-  timestamp: string
-  engine: string
-  success: boolean
-  failureKind: 'networkFailure' | 'measurementFailure' | 'localExecutionFailure' | null
-  downloadMbps: number | null
-  uploadMbps: number | null
-  latencyMs: number | null
-  jitterMs: number | null
-  packetLossPercent: number | null
-  serverName: string | null
-  serverLocation: string | null
-  serverId: string | null
-  isp: string | null
-  externalIp: string | null
-  durationMs: number | null
-  errorMessage: string | null
-}
+export type SpeedTestResult = ApiSchemas['SpeedTestResultResponse']
 
-export type SpeedTestStatus = {
-  state: 'idle' | 'running' | 'failed'
-  trigger: 'manual' | 'scheduled' | null
-  startedAt: string | null
-  errorMessage: string | null
-}
+export type SpeedTestStatus = ApiSchemas['SpeedTestStatusResponse']
 
-export type SpeedTestHistoryPage = {
-  items: SpeedTestResult[]
-  page: number
-  pageSize: number
-  totalCount: number
-  totalPages: number
-}
+export type SpeedTestHistoryPage = ApiSchemas['SpeedTestHistoryResponse']
 
 export type HistoryQuery = {
   from?: Date
@@ -46,150 +17,47 @@ export type HistoryQuery = {
   sort?: 'asc' | 'desc'
 }
 
-export type Schedule = {
-  enabled: boolean
-  cronExpression: string
-  timezone: string
-  updatedAt: string
-  nextRuns: string[]
-}
+export type Schedule = ApiSchemas['ScheduleResponse']
 
-export type AlertRule = {
-  id: number
-  name: string
-  enabled: boolean
-  minDownloadMbps: number | null
-  minUploadMbps: number | null
-  maxLatencyMs: number | null
-  maxJitterMs: number | null
-  maxPacketLossPercent: number | null
-  downloadBaselineDropPercent: number | null
-  uploadBaselineDropPercent: number | null
-  consecutiveFailuresRequired: number
-  consecutiveRecoveriesRequired: number
-  updatedAt: string
-}
+export type AlertRule = ApiSchemas['AlertRuleResponse']
 
 export type AlertRuleUpdate = ApiSchemas['AlertRuleUpdateRequest']
-export type NotificationDelivery = {
-  provider: string
-  trigger: 'opened' | 'recovered'
-  status: 'pending' | 'delivered' | 'skipped'
-  attemptCount: number
-  lastAttemptAt: string | null
-  deliveredAt: string | null
-  lastErrorSummary: string | null
-}
 
-export type DegradationEvent = {
-  id: number
-  startedAt: string
-  endedAt: string | null
-  status: 'active' | 'recovering' | 'recovered' | 'disabled'
-  reason: string
-  closureReason: string | null
-  baselineDownloadMbps: number | null
-  worstDownloadMbps: number | null
-  baselineUploadMbps: number | null
-  worstUploadMbps: number | null
-  maxLatencyMs: number | null
-  maxJitterMs: number | null
-  maxPacketLossPercent: number | null
-  notificationSent: boolean
-  recoveryNotificationSent: boolean
-  notificationDeliveries: NotificationDelivery[]
-}
+export type NotificationDelivery = ApiSchemas['NotificationDeliveryResponse']
+
+export type DegradationEvent = ApiSchemas['DegradationEventResponse']
 
 export type SettingType = 'choice' | 'integer' | 'boolean' | 'text'
 export type SettingGroup = 'speedtest' | 'retention' | 'probes' | 'lan'
 export type SettingSource = 'default' | 'stored' | 'environment'
 export type SettingLockReason = 'environment' | 'restricted'
 
-export type Setting = {
-  key: string
-  group: SettingGroup
-  type: SettingType
-  value: string | number | boolean | null
-  defaultValue: string | number | boolean | null
-  nullable: boolean
-  source: SettingSource
-  locked: boolean
-  lockReason: SettingLockReason | null
-  environmentVariable: string
-  options: string[] | null
-  min: number | null
-  max: number | null
-  updatedAt: string | null
-}
+export type Setting = ApiSchemas['SettingResponse']
 
-export type SettingsResponse = {
-  settings: Setting[]
-}
+export type SettingsResponse = ApiSchemas['SettingsListResponse']
 
 export type SettingUpdates = Record<string, string | number | boolean | null>
 
-export type MetricBaseline = {
-  available: boolean
-  validSamples: number
-  baselineMbps: number | null
-  latestMbps: number | null
-  percentChange: number | null
-}
+export type MetricBaseline = ApiSchemas['MetricBaseline']
 
-export type Baseline = {
-  windowFrom: string
-  windowTo: string
-  download: MetricBaseline
-  upload: MetricBaseline
-}
+export type Baseline = ApiSchemas['BaselineSnapshot']
 
-export type ActiveAlert = {
-  id: number
-  startedAt: string
-  status: 'active' | 'recovering'
-  reason: string
-  baselineDownloadMbps: number | null
-  worstDownloadMbps: number | null
-  baselineUploadMbps: number | null
-  worstUploadMbps: number | null
-  notificationDeliveries: NotificationDelivery[]
-}
+export type ActiveAlert = ApiSchemas['ActiveAlertResponse']
 
-export type NotificationConfiguration = {
-  id: number
-  provider: string
-  enabled: boolean
-  hasConfiguration: boolean
-  updatedAt: string
-  serverUrl: string | null
-  topic: string | null
-  priority: string | null
-  tags: string | null
-  method: string | null
-  hasUrl: boolean
-  hasHeaders: boolean
-  hasCredentials: boolean
-}
+export type NotificationConfiguration = ApiSchemas['NotificationConfigurationResponse']
 
-export type NotificationConfigurationList = {
-  configurations: NotificationConfiguration[]
-}
-export type NotificationTestTarget = { id: number } | { provider: string; configurationJson: string }
+export type NotificationConfigurationList = ApiSchemas['NotificationConfigurationListResponse']
+
+export type NotificationTestTarget =
+  | Pick<ApiSchemas['NotificationTestRequest'], 'id'>
+  | Pick<ApiSchemas['NotificationTestRequest'], 'provider' | 'configurationJson'>
 
 export type ProbeKind = 'icmp' | 'tcp' | 'dns' | 'http'
 export type ProbeRole = 'gateway' | 'internet' | 'dns' | 'custom'
 
-export type ProbeTarget = {
-  id: number
-  name: string
+export type ProbeTarget = Omit<ApiSchemas['ProbeTargetResponse'], 'kind' | 'role'> & {
   kind: ProbeKind
   role: ProbeRole
-  target: string | null
-  port: number | null
-  resolver: string | null
-  enabled: boolean
-  createdAt: string
-  deviceId: number | null
 }
 
 export type ProbeTargetInput = Omit<ProbeTarget, 'id' | 'createdAt' | 'deviceId'>
@@ -198,124 +66,39 @@ export type LayerState = 'up' | 'down' | 'unknown'
 export type OutageScope = 'localNetwork' | 'wan' | 'dns'
 export type ConnectivityState = 'healthy' | 'degraded' | 'outage' | 'unknown' | 'disabled'
 
-export type ProbeTargetStatus = {
-  target: ProbeTarget
-  up: boolean | null
-  rttMs: number | null
-  checkedAt: string | null
-  lossPercent: number | null
-  avgRttMs: number | null
-  error: string | null
-}
+export type ProbeTargetStatus = ApiSchemas['ProbeTargetStatusResponse']
 
-export type Outage = {
-  id: number
-  startedAt: string
-  endedAt: string | null
-  status: 'active' | 'recovered'
-  scope: OutageScope
-  reason: string
-  closureReason: string | null
-  durationSeconds: number
-  notificationSent: boolean
-  recoveryNotificationSent: boolean
-  notificationDeliveries: NotificationDelivery[]
-}
+export type Outage = Omit<ApiSchemas['OutageResponse'], 'scope'> & { scope: OutageScope }
 
-export type ConnectivityStatus = {
-  monitoring: boolean
-  intervalSeconds: number
+export type ConnectivityStatus = Omit<
+  ApiSchemas['ConnectivityStatusResponse'],
+  'state' | 'scope' | 'layers' | 'activeOutage'
+> & {
   state: ConnectivityState
-  layers: { gateway: LayerState; internet: LayerState; dns: LayerState }
   scope: OutageScope | null
-  reason: string | null
-  lastCheckedAt: string | null
-  targets: ProbeTargetStatus[]
+  layers: { gateway: LayerState; internet: LayerState; dns: LayerState }
   activeOutage: Outage | null
 }
 
-export type ProbePoint = {
-  timestamp: string
-  rttMs: number | null
-  rttMinMs: number | null
-  rttMaxMs: number | null
-  jitterMs: number | null
-  lossPercent: number
-  sent: number
-}
+export type ProbePoint = ApiSchemas['ProbePointResponse']
 
-export type ProbeSeries = {
-  targetId: number
-  resolution: 'raw' | 'minute' | 'hour'
-  from: string
-  to: string
-  points: ProbePoint[]
-}
+export type ProbeSeries = ApiSchemas['ProbeSeriesResponse']
 
 export type UptimeRange = '24h' | '7d' | '30d' | '90d'
 
-export type Uptime = {
-  range: UptimeRange
-  from: string
-  to: string
-  uptimePercent: number
-  outageCount: number
-  totalOutageSeconds: number
-  longestOutageSeconds: number
-  coversFullRange: boolean
-}
+export type Uptime = ApiSchemas['UptimeResponse']
 
-export type Device = {
-  id: number
-  mac: string
-  ip: string | null
-  displayName: string
-  name: string | null
-  hostname: string | null
-  description: string | null
-  vendor: string | null
-  known: boolean
-  watch: boolean
-  online: boolean
-  randomizedMac: boolean
-  firstSeenAt: string
-  lastSeenAt: string
-  lastStateChangeAt: string
-}
+export type Device = ApiSchemas['DeviceResponse']
 
 export type DeviceUpdate = ApiSchemas['DeviceUpdateRequest']
 
-export type DeviceEvent = {
-  id: number
-  deviceId: number
-  timestamp: string
-  type: 'joined' | 'online' | 'offline' | 'ipChanged'
-  detail: string | null
-}
+export type DeviceEvent = ApiSchemas['DeviceEventResponse']
 
-export type ScanRun = {
-  startedAt: string
-  finishedAt: string
-  networks: string
-  hostsFound: number
-  success: boolean
-  error: string | null
-  trigger: string
-}
+export type ScanRun = ApiSchemas['ScanRunResponse']
 
-export type LanStatus = {
-  enabled: boolean
-  scanning: boolean
-  nextScanAt: string | null
-  lastScan: ScanRun | null
-  totalDevices: number
-  onlineDevices: number
-  unknownDevices: number
-  networks: string[]
-  onlyContainerNetworks: boolean
-}
+export type LanStatus = ApiSchemas['LanStatusResponse']
 
-type ApiError = { code?: string; message?: string }
+type ApiError = Partial<ApiSchemas['ApiError']>
 
 export const UNAUTHORIZED_EVENT = 'wanetra:unauthorized'
 const CSRF_HEADER = 'X-Wanetra-Request'

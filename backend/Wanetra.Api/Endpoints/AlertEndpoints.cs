@@ -14,7 +14,10 @@ public static class AlertEndpoints
         {
             var rule = await repository.GetRuleAsync(cancellationToken);
             return rule is null ? Results.NotFound() : Results.Ok(AlertRuleResponse.From(rule));
-        });
+        }).Produces<AlertRuleResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         endpoints.MapPut("/api/alerts/rule", async (
             AlertRuleUpdateRequest request,
@@ -55,7 +58,10 @@ public static class AlertEndpoints
             await repository.SaveChangesAsync(cancellationToken);
             await alertEvaluationService.SynchronizeRuleStateAsync(rule, cancellationToken);
             return Results.Ok(AlertRuleResponse.From(rule));
-        });
+        }).Produces<AlertRuleResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         endpoints.MapGet("/api/alerts/events", async (
             IAlertStateRepository repository,
@@ -69,7 +75,10 @@ public static class AlertEndpoints
 
             var events = await repository.GetRecentEventsAsync(count, cancellationToken);
             return Results.Ok(events.Select(DegradationEventResponse.From).ToArray());
-        });
+        }).Produces<DegradationEventResponse[]>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         endpoints.MapGet("/api/alerts/active", async (
             IAlertStateRepository repository,
@@ -79,7 +88,10 @@ public static class AlertEndpoints
             return degradationEvent is null
                 ? Results.NotFound()
                 : Results.Ok(ActiveAlertResponse.From(degradationEvent));
-        });
+        }).Produces<ActiveAlertResponse>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         return endpoints;
     }

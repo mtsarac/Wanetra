@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Diagnostics;
 using Wanetra.Application.Startup;
 using Wanetra.Application.Lan;
@@ -61,7 +62,25 @@ builder.Services.AddInfrastructure(dataPath);
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<WanetraDbContext>("database", tags: ["ready"]);
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options.AddSchemaTransformer((schema, context, _) =>
+{
+    if (context.JsonTypeInfo.Type == typeof(string) && schema.Type is null)
+    {
+        schema.Type = context.JsonPropertyInfo is { IsGetNullable: true }
+            ? JsonSchemaType.String | JsonSchemaType.Null
+            : JsonSchemaType.String;
+    }
+
+    if (schema.Type is { } type
+        && (type & (JsonSchemaType.Integer | JsonSchemaType.Number)) != 0
+        && (type & JsonSchemaType.String) != 0)
+    {
+        schema.Type = type & ~JsonSchemaType.String;
+        schema.Pattern = null;
+    }
+
+    return Task.CompletedTask;
+}));
 
 var app = builder.Build();
 app.Use(async (context, next) =>

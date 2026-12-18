@@ -16,7 +16,9 @@ public static class NotificationEndpoints
         {
             var configurations = await service.ListAsync(cancellationToken);
             return Results.Ok(NotificationConfigurationListResponse.From(configurations));
-        });
+        }).Produces<NotificationConfigurationListResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError);
 
         notifications.MapPut("", async (
             NotificationConfigurationUpdateListRequest request,
@@ -30,7 +32,12 @@ public static class NotificationEndpoints
                 cancellationToken);
 
             return Results.Ok(NotificationConfigurationListResponse.From(saved));
-        }).AddEndpointFilter<ApiExceptionFilter>();
+        }).Produces<NotificationConfigurationListResponse>(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError)
+            .AddEndpointFilter<ApiExceptionFilter>();
 
         notifications.MapPost("/test", async (
             NotificationTestRequest request,
@@ -65,7 +72,14 @@ public static class NotificationEndpoints
             await dispatcher.SendTestAsync(provider, configurationJson, cancellationToken);
 
             return Results.Ok();
-        }).AddEndpointFilter<ApiExceptionFilter>();
+        }).Produces(StatusCodes.Status200OK)
+            .Produces<ApiError>(StatusCodes.Status400BadRequest)
+            .Produces<ApiError>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiError>(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces<ApiError>(StatusCodes.Status500InternalServerError)
+            .Produces<ApiError>(StatusCodes.Status502BadGateway)
+            .AddEndpointFilter<ApiExceptionFilter>();
 
         return endpoints;
     }
