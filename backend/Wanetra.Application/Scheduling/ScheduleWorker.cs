@@ -33,7 +33,7 @@ public sealed class ScheduleWorker(
             catch (Exception ex)
             {
                 logger.LogError(ex, "Scheduled speed test lookup failed");
-                await WaitForDueOrChangeAsync(LookupRetryDelay, stoppingToken);
+                await WaitForDelayOrChangeAsync(LookupRetryDelay, stoppingToken);
                 continue;
             }
 
@@ -54,7 +54,7 @@ public sealed class ScheduleWorker(
                 continue;
             }
 
-            if (!await WaitForDueOrChangeAsync(delay, stoppingToken))
+            if (!await WaitForDelayOrChangeAsync(delay, stoppingToken))
             {
                 continue;
             }
@@ -84,17 +84,17 @@ public sealed class ScheduleWorker(
 
     private async Task<DateTime?> GetNextRunAsync(CancellationToken stoppingToken)
     {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var schedule = scope.ServiceProvider.GetRequiredService<ScheduleService>();
+        var settings = await schedule.GetAsync(stoppingToken);
+        if (!settings.Enabled)
+        {
+            return null;
+        }
+
+        var calculator = scope.ServiceProvider.GetRequiredService<ScheduleCalculator>();
         try
         {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var schedule = scope.ServiceProvider.GetRequiredService<ScheduleService>();
-            var settings = await schedule.GetAsync(stoppingToken);
-            if (!settings.Enabled)
-            {
-                return null;
-            }
-
-            var calculator = scope.ServiceProvider.GetRequiredService<ScheduleCalculator>();
             var runs = calculator.GetNextRuns(settings, timeProvider.GetUtcNow().UtcDateTime, 1);
             return runs.Count > 0 ? runs[0] : null;
         }
@@ -116,7 +116,7 @@ public sealed class ScheduleWorker(
         }
     }
 
-    private async Task<bool> WaitForDueOrChangeAsync(TimeSpan delay, CancellationToken stoppingToken)
+    private async Task<bool> WaitForDelayOrChangeAsync(TimeSpan delay, CancellationToken stoppingToken)
     {
         var wait = delay > MaxWait ? MaxWait : delay;
         try
