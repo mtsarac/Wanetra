@@ -38,6 +38,13 @@ public class Outage : INotifiableEvent
 
     public bool IsRecovered => Status == OutageStatus.Recovered;
 
+    public void Close(DateTime endedAt, string? closureReason)
+    {
+        EndedAt = endedAt < StartedAt ? StartedAt : endedAt;
+        Status = OutageStatus.Recovered;
+        ClosureReason = closureReason;
+    }
+
     IList<NotificationDelivery> INotifiableEvent.Deliveries => NotificationDeliveries;
 
     void INotifiableEvent.Attach(NotificationDelivery delivery)

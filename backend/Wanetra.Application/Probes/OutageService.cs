@@ -109,7 +109,7 @@ public sealed class OutageService(
             return null;
         }
 
-        Close(open, firstGoodAt, closureReason: null);
+        open.Close(firstGoodAt, closureReason: null);
         await outages.SaveChangesAsync(cancellationToken);
         tracker.Reset();
         Publish(false, opened: false);
@@ -126,7 +126,7 @@ public sealed class OutageService(
             return null;
         }
 
-        Close(open, open.LastObservedAt, OutageClosureReasons.Interrupted);
+        open.Close(open.LastObservedAt, OutageClosureReasons.Interrupted);
         await outages.SaveChangesAsync(cancellationToken);
         tracker.Reset();
         Publish(false, opened: false);
@@ -141,18 +141,11 @@ public sealed class OutageService(
             return null;
         }
 
-        Close(open, now, OutageClosureReasons.MonitoringDisabled);
+        open.Close(now, OutageClosureReasons.MonitoringDisabled);
         await outages.SaveChangesAsync(cancellationToken);
         tracker.Reset();
         Publish(false, opened: false);
         return new OutageTransition(NotificationTrigger.Recovered, open.Id);
-    }
-
-    private static void Close(Outage outage, DateTime endedAt, string? closureReason)
-    {
-        outage.EndedAt = endedAt < outage.StartedAt ? outage.StartedAt : endedAt;
-        outage.Status = OutageStatus.Recovered;
-        outage.ClosureReason = closureReason;
     }
 
     private void Publish(bool open, bool opened)
