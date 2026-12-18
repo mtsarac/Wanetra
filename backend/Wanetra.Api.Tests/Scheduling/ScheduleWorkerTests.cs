@@ -164,6 +164,19 @@ public class ScheduleWorkerTests
         Assert.False(harness.WorkerRunning);
     }
 
+    [Fact]
+    public async Task Transient_lookup_failure_retries_instead_of_stopping_the_schedule()
+    {
+        using var harness = StartHarness(EveryMinute(enabled: true));
+        await harness.Started();
+
+        harness.Schedules.FailuresRemaining = 1;
+        harness.Signal.Signal();
+        await Task.Delay(Settle);
+
+        await harness.AdvanceUntilAsync(() => harness.Invocations >= 1);
+    }
+
     private static ScheduleSettings EveryMinute(bool enabled) => new()
     {
         Enabled = enabled,
@@ -294,8 +307,18 @@ public class ScheduleWorkerTests
     {
         public ScheduleSettings Current = initial;
 
-        public Task<ScheduleSettings> GetAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(Current);
+        public int FailuresRemaining;
+
+        public Task<ScheduleSettings> GetAsync(CancellationToken cancellationToken)
+        {
+            if (FailuresRemaining > 0)
+            {
+                FailuresRemaining--;
+                throw new InvalidOperationException("transient schedule lookup failure");
+            }
+
+            return Task.FromResult(Current);
+        }
 
         public Task SaveAsync(ScheduleSettings settings, CancellationToken cancellationToken)
         {
