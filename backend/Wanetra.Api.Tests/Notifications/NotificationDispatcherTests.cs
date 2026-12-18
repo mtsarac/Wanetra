@@ -51,6 +51,25 @@ public class NotificationDispatcherTests
     }
 
     [Fact]
+    public async Task Unreadable_secrets_block_delivery()
+    {
+        await using var factory = new WanetraApiFactory();
+        var eventId = await SeedEventAsync(factory);
+        await SeedConfigAsync(
+            factory,
+            "webhook",
+            """{"url":"https://example.com/hook","headers":{"X-Token":"enc:v1:not-a-valid-payload"}}""",
+            secretsEncrypted: true);
+
+        var provider = await DispatchAsync(factory, NotificationTrigger.Opened, eventId);
+
+        Assert.Empty(provider.Attempts);
+        var delivery = Assert.Single(await DeliveriesAsync(factory));
+        Assert.Equal(NotificationDeliveryStatus.Skipped, delivery.Status);
+        Assert.Equal("notification secrets unreadable", delivery.LastErrorSummary);
+    }
+
+    [Fact]
     public async Task No_enabled_configs_leaves_flags_untouched()
     {
         await using var factory = new WanetraApiFactory();
@@ -242,7 +261,11 @@ public class NotificationDispatcherTests
         await db.SaveChangesAsync();
         return degradationEvent.Id;
     }
-    private static async Task SeedConfigAsync(WanetraApiFactory factory, string providerName, string json)
+    private static async Task SeedConfigAsync(
+        WanetraApiFactory factory,
+        string providerName,
+        string json,
+        bool secretsEncrypted = false)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Infrastructure.Persistence.WanetraDbContext>();
@@ -251,6 +274,7 @@ public class NotificationDispatcherTests
             Provider = providerName,
             Enabled = true,
             ConfigurationJson = json,
+            SecretsEncrypted = secretsEncrypted,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         });

@@ -47,7 +47,7 @@ docker compose pull
 docker compose up -d
 ```
 
-`latest` follows `main`. That is convenient for a homelab but it is not a fixed version. To pin a release or roll back, set `WANETRA_VERSION` to a published `X.Y.Z` or to `sha-<40-character commit SHA>` before pulling. Back up the volume first: rolling back the image does not undo database migrations.
+`latest` follows `main`. That is convenient for a homelab but it is not a fixed version. To pin a release or roll back, set `WANETRA_VERSION` to a published `X.Y.Z` or to `sha-<40-character commit SHA>` before pulling. Back up the volume first: rolling back the image does not undo database migrations. The Data Protection keys are in `/data/keys`, so a backup of `/data` contains them too.
 
 ### Verifying the image
 
@@ -104,6 +104,8 @@ Common configuration variables:
 | `WANETRA_AUTH` | empty | `disabled` turns sign-in off, `enabled` forces it on. Empty lets the Settings page decide. See [Security](#security) |
 | `WANETRA_ALLOWED_HOSTS` | empty | Extra host names Wanetra answers to, separated by `;` and without ports. `localhost` and `127.0.0.1` are always allowed. See [Security](#security) |
 | `WANETRA_LOG_FORMAT` | empty | `json` writes one JSON object per console log line and includes the request id in a scope. Empty keeps plain text. See [Logs](#logs) |
+| `WANETRA_DATA_PROTECTION_CERTIFICATE` | empty | PKCS#12 file whose certificate encrypts the Data Protection key ring in `/data/keys`, with `WANETRA_DATA_PROTECTION_CERTIFICATE_PASSWORD` as its password. See [Security](#security) |
+| `WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS` | empty | Older PKCS#12 file kept readable during certificate rotation, with `WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS_PASSWORD` as its password |
 | `TZ` | `Europe/Istanbul` | Container timezone |
 
 Cleanup of old results runs at startup and then every 24 hours. A result exactly at the cutoff is kept; only older ones are deleted.
@@ -275,7 +277,9 @@ Authentication is not a substitute for network isolation: the connection is plai
 
 Executable paths cannot be modified through the API or web UI. They must be set through environment variables.
 
-The SQLite database in `/data` stores notification settings as plain JSON, including ntfy tokens and passwords and webhook headers. Limit who can read the volume, and treat its backups as secrets.
+The SQLite database in `/data` stores the ntfy password and token and webhook header values encrypted with ASP.NET Core Data Protection. The key ring is in `/data/keys` by default, so a backup of `/data` contains the keys as well as the secrets: restore both together, and treat the backup as a secret. To protect the key ring itself, set `WANETRA_DATA_PROTECTION_CERTIFICATE` to a PKCS#12 file and `WANETRA_DATA_PROTECTION_CERTIFICATE_PASSWORD` to its password. Mount the file read-only from outside `/data`, for example `./certs/data-protection.pfx:/certs/data-protection.pfx:ro`, and make it readable by the non-root container user (`APP_UID`). To rotate the certificate, set the new file as `WANETRA_DATA_PROTECTION_CERTIFICATE` and keep the old file as `WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS` (with its password) as long as any key protected by it remains in `/data/keys`, because old key-ring files can only be decrypted with the old certificate. If the key ring is lost, the stored notification secrets cannot be read; the UI marks them as unreadable and you have to enter them again.
+
+When Wanetra migrates existing plaintext secrets on the first start, it checkpoints the SQLite WAL and rewrites the database with `VACUUM`. Two residual risks remain after this upgrade. First, the automatic pre-migration backup written to `/data/backups` just before the migration still holds the old plaintext secrets: delete that copy or protect it like a secret, and rotate the ntfy password and token and any webhook credentials that were stored before upgrading. Second, SQLite may still keep the deleted plaintext pages inside the database file even after the `VACUUM` rewrite, so rotating those notification credentials after upgrading is the only reliable cleanup.
 
 To report a vulnerability, follow [SECURITY.md](SECURITY.md).
 

@@ -6,6 +6,7 @@ using Wanetra.Application.Lan;
 using Wanetra.Application.Probes;
 using Wanetra.Application.SpeedTests;
 using Wanetra.Api.Auth;
+using Wanetra.Api.Secrets;
 using Wanetra.Api.Endpoints;
 using Prometheus;
 using Wanetra.Api.Contracts;
@@ -55,6 +56,7 @@ if (extraAllowedHosts is { Length: > 0 })
 var dataPath = Path.GetFullPath(
     builder.Configuration["WANETRA_DATA_PATH"] ?? "/data",
     builder.Environment.ContentRootPath);
+builder.Services.AddWanetraDataProtection(builder.Configuration, dataPath);
 builder.Services.AddSingleton<WanetraMetrics>();
 builder.Services.AddSingleton<ISpeedTestMetrics>(services => services.GetRequiredService<WanetraMetrics>());
 builder.Services.AddSingleton<IProbeMetrics>(services => services.GetRequiredService<WanetraMetrics>());
@@ -188,6 +190,7 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 }));
 
 await app.Services.InitializeDatabaseAsync();
+await app.Services.MigrateNotificationSecretsAsync();
 await app.Services.GetRequiredService<StartupInitializer>().InitializeAsync(CancellationToken.None);
 
 app.UseHttpMetrics();

@@ -22,6 +22,10 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 - Database upgrade removes notification deliveries that do not name exactly one target, since they violate the one-target rule, and logs their count and IDs at warning level. This migration keeps the NotificationDeliveries AUTOINCREMENT high-water mark, and the latest probe rollup buckets are read with one grouped query instead of one query per target.
 - Notification deliveries log only the provider name, status code and duration. The HTTP client request logs that printed the configured ntfy and webhook URLs, which can carry a secret in the path, are suppressed for those clients.
 
+### Security
+
+- ntfy passwords and tokens and webhook header values are encrypted at rest with ASP.NET Core Data Protection. The key ring lives in `/data/keys`, existing plaintext values are migrated on the first start (the WAL is checkpointed and the database rewritten with `VACUUM` afterwards), `WANETRA_DATA_PROTECTION_CERTIFICATE` can protect the key ring with a certificate, and `WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS` keeps old keys readable during rotation. If the key ring is lost, the notification settings show the secrets as unreadable instead of clearing or rewriting them, saving settings keeps the unreadable stored ciphertext byte-identical until new values are entered, and notifications are not sent until they are entered again. Backups made before this version still contain plaintext notification secrets: rotate those credentials and treat the old backups as secret. Two residual risks remain after the upgrade: the automatic pre-migration backup in `/data/backups` still holds the old plaintext secrets, so delete or protect that copy and rotate those credentials, and SQLite may keep deleted plaintext pages in the database file even after the migration, so rotate the notification credentials after upgrading.
+
 ## [0.4.3] - 2026-11-05
 
 ### Changed

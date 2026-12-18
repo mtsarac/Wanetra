@@ -42,6 +42,7 @@ public static class DependencyInjection
         }));
         services.AddHostedService<OutageNotificationWorker>();
         services.AddScoped<NotificationConfigurationService>();
+        services.AddSingleton<NotificationSecretProtector>();
         services.AddSingleton<SpeedTestCoordinator>();
         services.AddSingleton<ScheduleCalculator>();
         services.AddSingleton<ScheduleChangeSignal>();

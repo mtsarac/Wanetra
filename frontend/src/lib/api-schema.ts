@@ -3286,6 +3286,7 @@ export interface components {
             hasUrl: boolean;
             hasHeaders: boolean;
             hasCredentials: boolean;
+            secretsUnreadable: boolean;
         };
         NotificationConfigurationUpdateListRequest: {
             configurations: components["schemas"]["NotificationConfigurationUpdateRequest"][];
