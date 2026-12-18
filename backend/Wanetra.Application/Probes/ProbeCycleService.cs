@@ -16,6 +16,7 @@ public sealed class ProbeCycleService(
     SettingsSnapshot settings,
     IProbeMetrics metrics,
     IAppSettingRepository appSettings,
+    MonitoringStartCache monitoringStart,
     TimeProvider timeProvider,
     ILogger<ProbeCycleService> logger)
 {
@@ -105,22 +106,25 @@ public sealed class ProbeCycleService(
         }
     }
 
-    private async Task RememberMonitoringStartAsync(DateTime now, CancellationToken cancellationToken)
-    {
-        var stored = await appSettings.ListAsync(cancellationToken);
-        if (stored.Any(setting => setting.Key == ProbeInternalKeys.MonitoringSince))
-        {
-            return;
-        }
-
-        await appSettings.SaveAsync(
-            new Dictionary<string, string?>
+    private Task RememberMonitoringStartAsync(DateTime now, CancellationToken cancellationToken) =>
+        monitoringStart.RunOnceAsync(
+            async token =>
             {
-                [ProbeInternalKeys.MonitoringSince] = now.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                var stored = await appSettings.ListAsync(token);
+                if (stored.Any(setting => setting.Key == ProbeInternalKeys.MonitoringSince))
+                {
+                    return;
+                }
+
+                await appSettings.SaveAsync(
+                    new Dictionary<string, string?>
+                    {
+                        [ProbeInternalKeys.MonitoringSince] = now.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+                    },
+                    now,
+                    token);
             },
-            now,
             cancellationToken);
-    }
 
     private static bool NeedsGateway(ProbeTarget target) => target.Role == ProbeRole.Gateway && target.Target is null;
 

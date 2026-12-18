@@ -1,6 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -113,11 +112,4 @@ public static class DependencyInjection
 
         return services;
     }
-
-    // Keep backwards compatible overload for callers passing (configuration, dataPath)
-    public static IServiceCollection AddInfrastructure(
-        this IServiceCollection services,
-        IConfiguration configuration,
-        string dataPath) =>
-        services.AddInfrastructure(dataPath);
 }

@@ -13,6 +13,7 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 
 - **Breaking:** every state-changing `/api` request now needs the `X-Wanetra-Request` header, even when sign-in is off and for `/api/auth/*`, logout included. The web UI already sends it; scripts must send it too.
 - **Breaking:** Wanetra only accepts requests for `localhost` and `127.0.0.1` by default. Set `WANETRA_ALLOWED_HOSTS` (semicolon-separated) to add the LAN address or domain you use; requests for other hosts get `400 Bad Request`.
+- Outage notifications are now delivered by a dedicated background worker through a bounded queue that is drained on shutdown, so a slow notification provider no longer delays the probe cycle.
 
 ### Fixed
 
