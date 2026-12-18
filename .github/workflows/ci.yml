@@ -23,10 +23,38 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
       - run: dotnet restore Wanetra.slnx --locked-mode
       - run: dotnet format Wanetra.slnx --verify-no-changes --no-restore
       - run: dotnet build Wanetra.slnx --configuration Release --no-restore
-      - run: dotnet test Wanetra.slnx --configuration Release --no-build
+      - name: Test
+        run: dotnet test Wanetra.slnx --configuration Release --no-build --collect:"XPlat Code Coverage" --results-directory "${{ runner.temp }}/test-results"
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          {
+            echo '## Backend coverage'
+            echo
+            python3 - "$RUNNER_TEMP/test-results" <<'PY'
+          import glob, os, sys, xml.etree.ElementTree as ET
+
+          paths = glob.glob(os.path.join(sys.argv[1], '**', 'coverage.cobertura.xml'), recursive=True)
+          if not paths:
+              print('::warning::No coverage report found.')
+              raise SystemExit
+          print('| Assembly | Lines | Branches |')
+          print('| --- | ---: | ---: |')
+          for path in paths:
+              root = ET.parse(path).getroot()
+              for package in root.iter('package'):
+                  lines = float(package.get('line-rate'))
+                  branches = float(package.get('branch-rate'))
+                  print(f'| {package.get("name")} | {lines:.1%} | {branches:.1%} |')
+          PY
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   frontend:
     timeout-minutes: 15
@@ -42,8 +70,24 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check:api
       - run: bun run lint
-      - run: bun run test
+      - name: Test
+        run: bun run test --coverage
       - run: bun run build
+      - name: Coverage summary
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          {
+            echo '## Frontend coverage'
+            echo
+            if [ -f coverage/coverage-summary.json ]; then
+              echo '| Metric | Covered | Total | Percent |'
+              echo '| --- | ---: | ---: | ---: |'
+              jq -r '.total | to_entries[] | select(.key != "branchesTrue") | "| \(.key) | \(.value.covered) | \(.value.total) | \(.value.pct)% |"' coverage/coverage-summary.json
+            else
+              echo '::warning::No coverage report found.'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   dockerfile:
     timeout-minutes: 5
