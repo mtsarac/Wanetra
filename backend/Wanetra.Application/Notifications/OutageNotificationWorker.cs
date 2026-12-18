@@ -39,7 +39,7 @@ public sealed class OutageNotificationWorker(
     {
         using var registration = cancellationToken.Register(deadline.Cancel);
         notifications.Writer.TryComplete();
-        await base.StopAsync(cancellationToken);
+        await base.StopAsync(deadline.Token);
     }
 
     private async Task DispatchAsync(OutageTransition transition, CancellationToken cancellationToken)

@@ -39,6 +39,48 @@ public class OutageNotificationWorkerTests
     }
 
     [Fact]
+    public async Task An_expiring_host_token_stops_dispatch_and_leaves_both_notices_for_the_retry_worker()
+    {
+        await using var factory = new ProbeApiFactory();
+        await factory.AddWebhookDestinationAsync();
+        var outageIds = await AddActiveOutagesAsync(factory, 2);
+        factory.Provider.Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var queue = factory.Services.GetRequiredService<Channel<OutageTransition>>();
+        var worker = ActivatorUtilities.CreateInstance<OutageNotificationWorker>(factory.Services);
+        await worker.StartAsync(CancellationToken.None);
+        foreach (var outageId in outageIds)
+        {
+            Assert.True(queue.Writer.TryWrite(new OutageTransition(NotificationTrigger.Opened, outageId)));
+        }
+
+        await factory.Provider.Entered.Task;
+
+        using var host = new CancellationTokenSource();
+        var stop = worker.StopAsync(host.Token);
+        host.Cancel();
+        try
+        {
+            await worker.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            factory.Provider.Gate.SetResult();
+        }
+
+        await stop;
+
+        Assert.Empty(factory.Provider.Sent);
+        var delivered = await factory.WithScopeAsync(async services =>
+            await services.GetRequiredService<WanetraDbContext>().NotificationDeliveries
+                .CountAsync(delivery => delivery.Status == NotificationDeliveryStatus.Delivered));
+        Assert.Equal(0, delivered);
+        var eligible = await factory.WithScopeAsync(async services =>
+            await services.GetRequiredService<IAlertStateRepository>().GetPendingNotificationOutagesAsync(CancellationToken.None));
+        Assert.Equal(outageIds.Order(), eligible.Select(outage => outage.Id).Order());
+    }
+
+    [Fact]
     public async Task The_shutdown_deadline_cancels_dispatch_and_leaves_the_notice_pending()
     {
         await using var factory = new ProbeApiFactory();
