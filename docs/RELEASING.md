@@ -34,7 +34,7 @@ It then promotes that image to `X.Y.Z` and `X.Y`, signs the image digest with ke
 - The image's own `latest` tag follows `main` and is never moved by a release.
 - OCI labels written at build time, including the version label from the `main` build, are not rewritten during promotion.
 
-The signature is stored in the registry next to the image and covers the digest, so every tag that points at it is covered, including `X.Y`. The `latest` and `sha-<commit>` images from `main` are not signed. The README shows the command users run to verify a tag. Signing is safe to repeat, so re-running a failed run signs the same digest again and then finishes the release.
+The signature is stored in the registry next to the image and covers the digest, so every tag that points at it is covered, including `X.Y`. Only digests promoted by a release are signed, so `latest` and `sha-<commit>` verify only while they point at a released digest. The README shows the command users run to verify a tag. Signing is safe to repeat, so re-running a failed run signs the same digest again and then finishes the release.
 
 If promotion succeeds but creating the GitHub Release fails, use **Re-run jobs** on the failed run. Promotion is idempotent for the same digest. A draft release, or one that does not match the tag, makes the workflow stop instead of overwriting it.
 

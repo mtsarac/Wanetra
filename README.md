@@ -59,7 +59,7 @@ cosign verify ghcr.io/mtsarac/wanetra:0.4.3 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The signature covers the image digest, so the `X.Y` tag is covered too while it points at the same digest; keep the `X.Y.Z` tag in `--certificate-identity` even when you verify `X.Y`. The `latest` and `sha-<commit>` images are built from `main` by CI and are not signed.
+The signature covers the image digest, so the `X.Y` tag is covered too while it points at the same digest; keep the `X.Y.Z` tag in `--certificate-identity` even when you verify `X.Y`. Only digests promoted by a release are signed, so `latest` and `sha-<commit>` verify only while they point at a released digest.
 
 ## Configuration
 
