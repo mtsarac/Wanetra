@@ -14,6 +14,7 @@ using Wanetra.Application;
 using Wanetra.Infrastructure;
 using Wanetra.Domain;
 using Wanetra.Infrastructure.Persistence;
+using Wanetra.Api.Logging;
 
 const string allowedHostsKey = "AllowedHosts";
 const string allowedHostsEnvironmentVariable = "WANETRA_ALLOWED_HOSTS";
@@ -37,6 +38,7 @@ static string StripPort(string host)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+LoggingSetup.Configure(builder.Logging, builder.Configuration);
 var extraAllowedHosts = builder.Configuration[allowedHostsEnvironmentVariable]
     ?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     .Select(StripPort)
@@ -172,6 +174,8 @@ app.Use(async (context, next) =>
         context.Response.Headers[ApiHeaders.RequestId] = requestId;
         return Task.CompletedTask;
     });
+    using var logScope = context.RequestServices.GetRequiredService<ILogger<Program>>()
+        .BeginScope(new Dictionary<string, object?> { ["RequestId"] = requestId });
     await next(context);
 });
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>

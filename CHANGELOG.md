@@ -8,6 +8,7 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 
 - Release images are signed with keyless cosign through GitHub OIDC, and the README shows how to verify a tag.
 - Automatic database backup before migrations: at startup, when there are pending migrations, Wanetra writes a `VACUUM INTO` copy to `/data/backups` and keeps the five most recent ones. The SQLite database now runs in WAL mode.
+- Optional JSON console logging with `WANETRA_LOG_FORMAT=json`, which also puts the request id in the log scope.
 
 ### Changed
 
