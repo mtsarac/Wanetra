@@ -30,7 +30,8 @@ public static class DependencyInjection
             DataSource = Path.Combine(dataPath, DatabaseFileName),
         }.ToString();
 
-        services.AddDbContext<WanetraDbContext>(options => options.UseSqlite(connectionString));
+        services.AddDbContext<WanetraDbContext>(options =>
+            options.UseSqlite(connectionString).AddInterceptors(new SqliteWalModeInterceptor()));
         services.AddScoped<ISpeedTestResultRepository, SpeedTestResultRepository>();
         services.AddScoped<IScheduleSettingsRepository, ScheduleSettingsRepository>();
         services.AddScoped<IAlertStateRepository, AlertStateRepository>();
