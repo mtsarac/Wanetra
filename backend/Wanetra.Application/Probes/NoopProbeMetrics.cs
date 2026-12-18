@@ -1,5 +1,3 @@
-using Wanetra.Domain;
-
 namespace Wanetra.Application.Probes;
 
 internal sealed class NoopProbeMetrics : IProbeMetrics

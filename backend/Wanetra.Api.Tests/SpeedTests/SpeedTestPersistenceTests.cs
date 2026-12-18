@@ -167,8 +167,8 @@ public class SpeedTestPersistenceTests
                 services.AddSingleton<INotificationProvider>(provider);
                 if (metrics is not null)
                 {
-                    services.RemoveAll<IPrometheusMetrics>();
-                    services.AddSingleton<IPrometheusMetrics>(metrics);
+                    services.RemoveAll<ISpeedTestMetrics>();
+                    services.AddSingleton<ISpeedTestMetrics>(metrics);
                 }
             });
         }
@@ -195,6 +195,8 @@ public class SpeedTestPersistenceTests
     private sealed class RecordingNotificationProvider : INotificationProvider
     {
         public string Name => "webhook";
+
+        public void ValidateConfiguration(string configurationJson) { }
         public List<NotificationMessage> Sent { get; } = [];
 
         public Task SendAsync(NotificationMessage message, string configurationJson, CancellationToken cancellationToken)
@@ -203,7 +205,7 @@ public class SpeedTestPersistenceTests
             return Task.CompletedTask;
         }
     }
-    private sealed class RecordingMetrics : IPrometheusMetrics
+    private sealed class RecordingMetrics : ISpeedTestMetrics
     {
         public int FailedResults { get; private set; }
 

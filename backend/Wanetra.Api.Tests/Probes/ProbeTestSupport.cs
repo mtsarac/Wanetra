@@ -45,6 +45,8 @@ internal sealed class RecordingProvider : INotificationProvider
 {
     public string Name => "webhook";
 
+    public void ValidateConfiguration(string configurationJson) { }
+
     public bool Failing { get; set; }
 
     public TaskCompletionSource? Gate { get; set; }

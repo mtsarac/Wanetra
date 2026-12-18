@@ -1,4 +1,4 @@
-namespace Wanetra.Domain;
+namespace Wanetra.Application.Probes;
 
 public interface IProbeMetrics
 {

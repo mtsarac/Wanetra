@@ -1,8 +1,9 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Wanetra.Application.Notifications;
 
-namespace Wanetra.Application.Notifications;
+namespace Wanetra.Infrastructure.Notifications;
 
 public sealed record NtfyConfiguration(
     string ServerUrl,
@@ -70,6 +71,8 @@ public sealed record NtfyConfiguration(
 public sealed class NtfyNotificationProvider(HttpClient httpClient) : INotificationProvider
 {
     public string Name => "ntfy";
+
+    public void ValidateConfiguration(string configurationJson) => NtfyConfiguration.Parse(configurationJson);
 
     public async Task SendAsync(NotificationMessage message, string configurationJson, CancellationToken cancellationToken)
     {

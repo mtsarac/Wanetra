@@ -103,6 +103,7 @@ internal sealed class RecordingNotificationConfigurationRepository : INotificati
 internal sealed class StubNotificationProvider(string name) : INotificationProvider
 {
     public string Name => name;
+    public void ValidateConfiguration(string configurationJson) { }
 
     public Task SendAsync(NotificationMessage message, string configurationJson, CancellationToken cancellationToken) =>
         Task.CompletedTask;

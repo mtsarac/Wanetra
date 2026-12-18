@@ -6,6 +6,7 @@ namespace Wanetra.Application.Notifications;
 
 public sealed class NotificationConfigurationService(
     INotificationConfigurationRepository repository,
+    IEnumerable<INotificationProvider> providers,
     TimeProvider timeProvider)
 {
     public Task<IReadOnlyList<NotificationConfiguration>> ListAsync(CancellationToken cancellationToken) =>
@@ -61,20 +62,16 @@ public sealed class NotificationConfigurationService(
         return prepared;
     }
 
-    public static void Validate(string provider, string configurationJson)
+    public void Validate(string provider, string configurationJson)
     {
-        if (string.Equals(provider, "ntfy", StringComparison.OrdinalIgnoreCase))
-        {
-            NtfyConfiguration.Parse(configurationJson);
-        }
-        else if (string.Equals(provider, "webhook", StringComparison.OrdinalIgnoreCase))
-        {
-            WebhookConfiguration.Parse(configurationJson);
-        }
-        else
+        var notificationProvider = providers.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, provider, StringComparison.OrdinalIgnoreCase));
+        if (notificationProvider is null)
         {
             throw new ArgumentException($"Unknown provider: {provider}", nameof(provider));
         }
+
+        notificationProvider.ValidateConfiguration(configurationJson);
     }
     private static bool IsUnconfigured(string provider, string configurationJson)
     {

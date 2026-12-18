@@ -3,13 +3,14 @@ using Wanetra.Application.Alerts;
 using Wanetra.Application.Auth;
 using Wanetra.Application.Probes;
 using Wanetra.Application.Settings;
+using Wanetra.Application.SpeedTests;
 using Wanetra.Domain;
 
 namespace Wanetra.Application.Startup;
 
 public sealed class StartupInitializer(
     IServiceScopeFactory scopeFactory,
-    IPrometheusMetrics metrics,
+    ISpeedTestMetrics metrics,
     TimeProvider timeProvider)
 {
     private const string AlertRuleName = "WAN health";

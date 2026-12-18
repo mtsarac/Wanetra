@@ -1,5 +1,3 @@
-using Wanetra.Domain;
-
 namespace Wanetra.Application.Lan;
 
 internal sealed class NoopLanMetrics : ILanMetrics

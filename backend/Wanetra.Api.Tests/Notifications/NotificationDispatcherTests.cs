@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Wanetra.Application.Notifications;
+using Wanetra.Infrastructure.Notifications;
 using Wanetra.Domain;
 namespace Wanetra.Api.Tests.Notifications;
 
@@ -330,6 +331,8 @@ public class NotificationDispatcherTests
     private sealed class RecordingProvider(string name, Func<string, bool>? shouldFail = null) : INotificationProvider
     {
         public string Name => name;
+
+        public void ValidateConfiguration(string configurationJson) { }
         public List<NotificationMessage> Sent { get; } = [];
         public List<string> Attempts { get; } = [];
 
