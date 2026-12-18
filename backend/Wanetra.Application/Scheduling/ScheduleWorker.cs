@@ -15,12 +15,28 @@ public sealed class ScheduleWorker(
     ILogger<ScheduleWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan MaxWait = TimeSpan.FromHours(24);
+    private static readonly TimeSpan LookupRetryDelay = TimeSpan.FromMinutes(1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            var next = await GetNextRunAsync(stoppingToken);
+            DateTime? next;
+            try
+            {
+                next = await GetNextRunAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Scheduled speed test lookup failed");
+                await WaitForDelayOrChangeAsync(LookupRetryDelay, stoppingToken);
+                continue;
+            }
+
             if (stoppingToken.IsCancellationRequested)
             {
                 break;
@@ -38,7 +54,7 @@ public sealed class ScheduleWorker(
                 continue;
             }
 
-            if (!await WaitForDueOrChangeAsync(delay, stoppingToken))
+            if (!await WaitForDelayOrChangeAsync(delay, stoppingToken))
             {
                 continue;
             }
@@ -68,32 +84,23 @@ public sealed class ScheduleWorker(
 
     private async Task<DateTime?> GetNextRunAsync(CancellationToken stoppingToken)
     {
-        try
-        {
-            await using var scope = scopeFactory.CreateAsyncScope();
-            var schedule = scope.ServiceProvider.GetRequiredService<ScheduleService>();
-            var settings = await schedule.GetAsync(stoppingToken);
-            if (!settings.Enabled)
-            {
-                return null;
-            }
-
-            var calculator = scope.ServiceProvider.GetRequiredService<ScheduleCalculator>();
-            var runs = calculator.GetNextRuns(settings, timeProvider.GetUtcNow().UtcDateTime, 1);
-            return runs.Count > 0 ? runs[0] : null;
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var schedule = scope.ServiceProvider.GetRequiredService<ScheduleService>();
+        var settings = await schedule.GetAsync(stoppingToken);
+        if (!settings.Enabled)
         {
             return null;
+        }
+
+        var calculator = scope.ServiceProvider.GetRequiredService<ScheduleCalculator>();
+        try
+        {
+            var runs = calculator.GetNextRuns(settings, timeProvider.GetUtcNow().UtcDateTime, 1);
+            return runs.Count > 0 ? runs[0] : null;
         }
         catch (ArgumentException ex)
         {
             logger.LogWarning(ex, "Ignoring invalid schedule settings");
-            return null;
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Scheduled speed test lookup failed");
             return null;
         }
     }
@@ -109,7 +116,7 @@ public sealed class ScheduleWorker(
         }
     }
 
-    private async Task<bool> WaitForDueOrChangeAsync(TimeSpan delay, CancellationToken stoppingToken)
+    private async Task<bool> WaitForDelayOrChangeAsync(TimeSpan delay, CancellationToken stoppingToken)
     {
         var wait = delay > MaxWait ? MaxWait : delay;
         try

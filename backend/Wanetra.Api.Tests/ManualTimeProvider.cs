@@ -4,7 +4,10 @@ internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
 {
     private readonly Lock gate = new();
     private readonly List<Entry> timers = [];
+    private readonly SemaphoreSlim timersCreated = new(0);
     private DateTimeOffset now = start;
+
+    public Task WaitForTimerAsync(TimeSpan timeout) => timersCreated.WaitAsync(timeout);
 
     public override DateTimeOffset GetUtcNow()
     {
@@ -41,6 +44,7 @@ internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
         lock (gate)
         {
             timers.Add(entry);
+            timersCreated.Release();
         }
 
         return entry;
