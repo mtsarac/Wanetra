@@ -18,6 +18,7 @@ jobs:
     permissions:
       actions: read
       contents: write
+      id-token: write
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -44,6 +45,7 @@ jobs:
           fi
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Verify image and promote tags
+        id: promote
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -77,6 +79,21 @@ jobs:
           else
             echo "Skipping $minor promotion: $newest_minor is newer than $tag."
           fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: 'v3.1.7'
+      - name: Sign and verify the promoted digest
+        env:
+          DIGEST: ${{ steps.promote.outputs.digest }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          identity="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}"
+          cosign sign --yes "$image@$DIGEST"
+          cosign verify "$image@$DIGEST" \
+            --certificate-identity "$identity" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
       - name: Create or verify GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
