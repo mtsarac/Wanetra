@@ -4,7 +4,7 @@ This page is for maintainers. Users only need the [Docker section of the README]
 
 ## Images from `main`
 
-Pull requests run the backend and frontend checks and publish nothing. On `main`, once both checks pass, CI builds one multi-platform image (linux/amd64 and linux/arm64) and tags it `latest` and `sha-<full commit SHA>`.
+Pull requests run every check and publish nothing. The image job builds the image once, starts it, checks `/health/ready`, `/api/auth/status` and that `ping` is installed, scans it with Trivy (failing on fixable critical findings) and uploads the CycloneDX SBOM as the `image-sbom` artifact. On `main`, once every check passes, CI builds one multi-platform image (linux/amd64 and linux/arm64) and tags it `latest` and `sha-<full commit SHA>`.
 
 Image publishing is serialized and rechecks the current commit before building, so an older build cannot publish over a newer queued one.
 
