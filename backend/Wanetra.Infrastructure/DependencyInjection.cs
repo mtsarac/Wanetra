@@ -43,8 +43,8 @@ public static class DependencyInjection
         services.AddScoped<IDeviceRepository, DeviceRepository>();
         services.AddHttpClient<NtfyNotificationProvider>();
         services.AddHttpClient<WebhookNotificationProvider>();
-        services.AddScoped<INotificationProvider, NtfyNotificationProvider>();
-        services.AddScoped<INotificationProvider, WebhookNotificationProvider>();
+        services.AddScoped<INotificationProvider>(provider => provider.GetRequiredService<NtfyNotificationProvider>());
+        services.AddScoped<INotificationProvider>(provider => provider.GetRequiredService<WebhookNotificationProvider>());
 
         services.AddSingleton<IProcessRunner, ProcessRunner>();
         services.AddSingleton<IProbeExecutor, NetworkProbeExecutor>();

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -11,6 +12,7 @@ using Wanetra.Api.Logging;
 
 namespace Wanetra.Api.Tests;
 
+[Collection("ConsoleOutput")]
 public class RequestLoggingTests
 {
     [Fact]
@@ -51,6 +53,33 @@ public class RequestLoggingTests
     }
 
     [Fact]
+    public async Task Json_output_carries_the_request_id()
+    {
+        var output = new StringWriter();
+        var originalOutput = Console.Out;
+        Console.SetOut(output);
+        string requestId;
+        try
+        {
+            await using var factory = new LogFormatFactory(LoggingSetup.JsonFormat);
+            using var client = factory.CreateClient();
+
+            var response = await client.GetAsync("/api/auth/status");
+
+            Assert.True(response.Headers.TryGetValues(ApiHeaders.RequestId, out var values));
+            requestId = Assert.Single(values);
+        }
+        finally
+        {
+            Console.SetOut(originalOutput);
+        }
+
+        var lines = output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.Contains(lines, line => HasRequestIdScope(line, requestId));
+    }
+
+    [Fact]
     public void Unknown_log_format_is_rejected()
     {
         var services = new ServiceCollection();
@@ -65,6 +94,7 @@ public class RequestLoggingTests
             () => services.AddLogging(logging => LoggingSetup.Configure(logging, configuration)));
 
         Assert.Contains(LoggingSetup.FormatEnvironmentVariable, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("xml", error.Message, StringComparison.Ordinal);
     }
 
     private sealed class ScopeRecordingFactory(ScopeRecorder recorder) : WanetraApiFactory
@@ -82,6 +112,7 @@ public class RequestLoggingTests
         {
             base.ConfigureWebHost(builder);
             builder.UseSetting(LoggingSetup.FormatEnvironmentVariable, format);
+            builder.UseSetting("Logging:LogLevel:Microsoft.AspNetCore", "Information");
         }
     }
 
@@ -99,9 +130,14 @@ public class RequestLoggingTests
         {
             public IDisposable? BeginScope<TState>(TState state) where TState : notnull
             {
-                if (state is IReadOnlyDictionary<string, object?> scope)
+                switch (state)
                 {
-                    recorder.Scopes.Enqueue(scope);
+                    case IReadOnlyDictionary<string, object?> dictionary:
+                        recorder.Scopes.Enqueue(dictionary);
+                        break;
+                    case IReadOnlyList<KeyValuePair<string, object?>> pairs:
+                        recorder.Scopes.Enqueue(pairs.ToDictionary(pair => pair.Key, pair => pair.Value));
+                        break;
                 }
 
                 return null;
@@ -117,6 +153,26 @@ public class RequestLoggingTests
                 Func<TState, Exception?, string> formatter)
             {
             }
+        }
+    }
+
+    private static bool HasRequestIdScope(string line, string requestId)
+    {
+        if (!line.StartsWith('{'))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(line);
+            return document.RootElement.TryGetProperty("Scopes", out var scopes)
+                && scopes.EnumerateArray().Any(scope =>
+                    scope.TryGetProperty("RequestId", out var id) && id.GetString() == requestId);
+        }
+        catch (JsonException)
+        {
+            return false;
         }
     }
 }

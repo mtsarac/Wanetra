@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Wanetra.Application.Notifications;
 using Wanetra.Infrastructure.Notifications;
 using Wanetra.Domain;
@@ -173,7 +174,7 @@ public class NotificationDispatcherTests
     public async Task Ntfy_sends_put_with_title_and_auth()
     {
         var handler = new RecordingHandler(HttpStatusCode.OK);
-        var provider = new NtfyNotificationProvider(new HttpClient(handler));
+        var provider = new NtfyNotificationProvider(new HttpClient(handler), NullLogger<NtfyNotificationProvider>.Instance);
         var message = NotificationMessageBuilder.Test("ntfy");
 
         await provider.SendAsync(
@@ -194,7 +195,7 @@ public class NotificationDispatcherTests
     public async Task Webhook_payload_excludes_secrets()
     {
         var handler = new RecordingHandler(HttpStatusCode.OK);
-        var provider = new WebhookNotificationProvider(new HttpClient(handler));
+        var provider = new WebhookNotificationProvider(new HttpClient(handler), NullLogger<WebhookNotificationProvider>.Instance);
         var message = new NotificationMessage("t", "b", "connection.degraded", DateTime.UtcNow, 412, 823, -49.9);
 
         await provider.SendAsync(
@@ -211,7 +212,7 @@ public class NotificationDispatcherTests
     [Fact]
     public async Task Webhook_non_success_throws()
     {
-        var provider = new WebhookNotificationProvider(new HttpClient(new RecordingHandler(HttpStatusCode.InternalServerError)));
+        var provider = new WebhookNotificationProvider(new HttpClient(new RecordingHandler(HttpStatusCode.InternalServerError)), NullLogger<WebhookNotificationProvider>.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             provider.SendAsync(

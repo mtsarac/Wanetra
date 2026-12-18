@@ -112,7 +112,7 @@ Every engine setting can also be configured via its environment variable (replac
 
 ### Logs
 
-Console logs are plain text by default. Set `WANETRA_LOG_FORMAT=json` to get one JSON object per line instead, for log collectors such as Loki or the Docker json-file driver. Each HTTP request gets an id, returned in the `X-Request-Id` response header and added to the log scope as `RequestId`, so every line logged while handling it can be tied back to the request (find it under `Scopes` in the JSON output). Any other non-empty value stops startup with an error. Log levels still come from the standard `Logging__LogLevel__*` configuration.
+Console logs are plain text by default. Set `WANETRA_LOG_FORMAT=json` to get one JSON object per line instead, for log collectors such as Loki or the Docker json-file driver. Each HTTP request gets an id, returned in the `X-Request-Id` response header and carried by the ASP.NET Core request log scope as `RequestId`, so every line logged while handling it can be tied back to the request (find it under `Scopes` in the JSON output). Any other non-empty value stops startup with an error, and a whitespace-only value counts as unset. Log levels still come from the standard `Logging__LogLevel__*` configuration. The one-time setup code is logged on purpose, because that is how the first account is claimed; JSON collectors receive it once, in the startup warning.
 
 ## Speed-test engines
 

@@ -174,8 +174,6 @@ app.Use(async (context, next) =>
         context.Response.Headers[ApiHeaders.RequestId] = requestId;
         return Task.CompletedTask;
     });
-    using var logScope = context.RequestServices.GetRequiredService<ILogger<Program>>()
-        .BeginScope(new Dictionary<string, object?> { ["RequestId"] = requestId });
     await next(context);
 });
 app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
