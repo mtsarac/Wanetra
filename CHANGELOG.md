@@ -4,7 +4,13 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-24
+## [0.4.4] - 2026-12-24
+
+### Upgrade notes
+
+- Set `WANETRA_ALLOWED_HOSTS` (semicolon-separated) before upgrading if you open Wanetra by anything other than `localhost` or `127.0.0.1`; otherwise every request gets `400 Bad Request`.
+- Scripts and other clients that write to the API must send the `X-Wanetra-Request` header on every state-changing request; the web UI already does.
+- Take a backup of `/data` before upgrading. The first start migrates the database and encrypts the notification secrets with a key ring in `/data/keys`, so going back to 0.4.3 needs that backup: 0.4.3 starts on the upgraded data but cannot read the encrypted secrets.
 
 ### Added
 
@@ -209,8 +215,8 @@ Includes everything since the initial repository bootstrap; earlier pre-release 
 - Dependency review now blocks high-severity dependency changes, CodeQL uploads results, and Dependabot tracks the Bun lockfile.
 - GitHub Releases are marked Latest when their tag is the highest SemVer release on `main`; backports to older lines are not.
 
-[Unreleased]: https://github.com/mtsarac/Wanetra/compare/v0.5.0...HEAD
-[0.5.0]: https://github.com/mtsarac/Wanetra/compare/v0.4.3...v0.5.0
+[Unreleased]: https://github.com/mtsarac/Wanetra/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/mtsarac/Wanetra/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/mtsarac/Wanetra/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/mtsarac/Wanetra/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/mtsarac/Wanetra/compare/v0.4.0...v0.4.1
