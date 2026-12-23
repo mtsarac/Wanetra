@@ -4,6 +4,8 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-24
+
 ### Added
 
 - Release images are signed with keyless cosign through GitHub OIDC, and the README shows how to verify a tag.
@@ -16,12 +18,15 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 - **Breaking:** Wanetra only accepts requests for `localhost` and `127.0.0.1` by default. Set `WANETRA_ALLOWED_HOSTS` (semicolon-separated) to add the LAN address or domain you use; requests for other hosts get `400 Bad Request`.
 - Outage notifications are now delivered by a dedicated background worker through a bounded queue that is drained on shutdown, so a slow notification provider no longer delays the probe cycle.
 - The frontend API types are generated from the OpenAPI document in `openapi/v1.json` with openapi-typescript, and CI fails when the document or the generated file is out of date.
+- Updated dependencies: .NET packages to 10.0.16, `oven/bun` to 1.4.5, Microsoft.NET.Test.Sdk to 18.13.0, xunit.runner.visualstudio to 4.0.2, react-query, react-router, Vite, ESLint, typescript-eslint and other frontend packages, and the GitHub Actions group.
 
 ### Fixed
 
 - Database upgrade removes notification deliveries that do not name exactly one target, since they violate the one-target rule, and logs their count and IDs at warning level. This migration keeps the NotificationDeliveries AUTOINCREMENT high-water mark, and the latest probe rollup buckets are read with one grouped query instead of one query per target.
 - Notification deliveries log only the provider name, status code and duration. The HTTP client request logs that printed the configured ntfy and webhook URLs, which can carry a secret in the path, are suppressed for those clients.
 - Notification secret saves keep every blank or omitted field byte-for-byte regardless of key ring health, so webhook objects or headers that differ only in case survive with their stored order intact, normal saves leave the stored ciphertext unchanged, and the headers the webhook sends are identical before and after a blank headers save; explicitly submitted nonblank secret values are always encrypted even when they equal the stored ciphertext; deliveries attempted while secrets are unreadable stay pending and are retried once the secrets are readable again; and the save response is a fresh read of the saved rows, so `SecretsUnreadable` always agrees with an immediate GET instead of prefix matching. The unreadable-secrets banner names the affected channels and recommends restoring a key ring that contains every key used to encrypt them or re-entering the affected secrets.
+- A transient failure while the schedule worker looks up the next run no longer stops scheduled speed tests until a settings change; the worker retries after a minute and resumes on recovery.
+- Unhandled API errors now return the documented `{"code","message"}` body with status `500` and an `X-Request-Id` response header that matches the request id in the log, instead of an empty response.
 
 ### Security
 
@@ -204,7 +209,8 @@ Includes everything since the initial repository bootstrap; earlier pre-release 
 - Dependency review now blocks high-severity dependency changes, CodeQL uploads results, and Dependabot tracks the Bun lockfile.
 - GitHub Releases are marked Latest when their tag is the highest SemVer release on `main`; backports to older lines are not.
 
-[Unreleased]: https://github.com/mtsarac/Wanetra/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/mtsarac/Wanetra/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/mtsarac/Wanetra/compare/v0.4.3...v0.5.0
 [0.4.3]: https://github.com/mtsarac/Wanetra/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/mtsarac/Wanetra/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/mtsarac/Wanetra/compare/v0.4.0...v0.4.1
