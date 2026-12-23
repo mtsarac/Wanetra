@@ -74,6 +74,7 @@ public class WanetraDbContext(DbContextOptions<WanetraDbContext> options) : DbCo
 
         modelBuilder.Entity<NotificationConfiguration>(entity =>
         {
+            entity.Ignore(x => x.RetainedSecretPaths);
             entity.HasIndex(x => x.Provider);
         });
         modelBuilder.Entity<NotificationDelivery>(entity =>

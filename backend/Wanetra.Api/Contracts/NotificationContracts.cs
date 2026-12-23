@@ -16,7 +16,8 @@ public sealed record NotificationConfigurationResponse(
     string? Method,
     bool HasUrl,
     bool HasHeaders,
-    bool HasCredentials)
+    bool HasCredentials,
+    bool SecretsUnreadable)
 {
     public static NotificationConfigurationResponse From(NotificationConfiguration configuration)
     {
@@ -65,7 +66,8 @@ public sealed record NotificationConfigurationResponse(
             method,
             hasUrl,
             hasHeaders,
-            hasCredentials);
+            hasCredentials,
+            configuration.SecretsUnreadable);
     }
 
     private static JsonElement? Find(JsonElement element, string name) =>

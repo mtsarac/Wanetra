@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using System.Text.Json.Nodes;
 using Wanetra.Application.Notifications;
 
@@ -56,7 +58,7 @@ public sealed record WebhookConfiguration(
     }
 }
 
-public sealed class WebhookNotificationProvider(HttpClient httpClient) : INotificationProvider
+public sealed class WebhookNotificationProvider(HttpClient httpClient, ILogger<WebhookNotificationProvider> logger) : INotificationProvider
 {
     public string Name => "webhook";
 
@@ -85,10 +87,18 @@ public sealed class WebhookNotificationProvider(HttpClient httpClient) : INotifi
             });
         }
 
+        var started = Stopwatch.GetTimestamp();
         using var response = await httpClient.SendAsync(request, cancellationToken);
+        var statusCode = (int)response.StatusCode;
+        logger.Log(
+            response.IsSuccessStatusCode ? LogLevel.Information : LogLevel.Warning,
+            "{Provider} notification finished with status {StatusCode} after {DurationMs} ms",
+            Name,
+            statusCode,
+            (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         if (!response.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException($"Webhook returned {(int)response.StatusCode}.");
+            throw new InvalidOperationException($"Webhook returned {statusCode}.");
         }
     }
 }

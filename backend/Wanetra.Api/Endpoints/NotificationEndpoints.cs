@@ -56,6 +56,13 @@ public static class NotificationEndpoints
                     return Results.NotFound();
                 }
 
+                if (stored.SecretsUnreadable)
+                {
+                    return Results.BadRequest(new ApiError(
+                        "secrets_unreadable",
+                        "Stored notification secrets cannot be decrypted. Enter them again."));
+                }
+
                 provider = stored.Provider;
                 configurationJson = stored.ConfigurationJson;
             }

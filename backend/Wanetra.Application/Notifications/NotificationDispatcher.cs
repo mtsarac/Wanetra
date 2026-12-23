@@ -233,6 +233,11 @@ public sealed class NotificationDispatcher(
             return;
         }
 
+        if (configuration.SecretsUnreadable)
+        {
+            return;
+        }
+
         var provider = providers.FirstOrDefault(candidate =>
             string.Equals(candidate.Name, delivery.Provider, StringComparison.OrdinalIgnoreCase));
         if (provider is null)

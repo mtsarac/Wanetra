@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Net.Http.Headers;
+using Microsoft.Extensions.Logging;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -69,7 +71,7 @@ public sealed record NtfyConfiguration(
     }
 }
 
-public sealed class NtfyNotificationProvider(HttpClient httpClient) : INotificationProvider
+public sealed class NtfyNotificationProvider(HttpClient httpClient, ILogger<NtfyNotificationProvider> logger) : INotificationProvider
 {
     public string Name => "ntfy";
 
@@ -102,10 +104,18 @@ public sealed class NtfyNotificationProvider(HttpClient httpClient) : INotificat
             request.Headers.Authorization = new AuthenticationHeaderValue("Basic", credentials);
         }
 
+        var started = Stopwatch.GetTimestamp();
         using var response = await httpClient.SendAsync(request, cancellationToken);
+        var statusCode = (int)response.StatusCode;
+        logger.Log(
+            response.IsSuccessStatusCode ? LogLevel.Information : LogLevel.Warning,
+            "{Provider} notification finished with status {StatusCode} after {DurationMs} ms",
+            Name,
+            statusCode,
+            (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         if (!response.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException($"ntfy returned {(int)response.StatusCode}.");
+            throw new InvalidOperationException($"ntfy returned {statusCode}.");
         }
     }
 }
