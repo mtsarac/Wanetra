@@ -3286,10 +3286,12 @@ export interface components {
             hasUrl: boolean;
             hasHeaders: boolean;
             hasCredentials: boolean;
+            secretsUnreadable: boolean;
         };
         NotificationConfigurationUpdateListRequest: {
             configurations: components["schemas"]["NotificationConfigurationUpdateRequest"][];
         };
+        /** @description Updates one notification channel. Blank or omitted secret fields (ntfy password and token, webhook headers) keep the stored value byte-for-byte; an explicit nonblank value replaces it, and webhook headers are replaced as a whole object, so submit every header you want to keep. */
         NotificationConfigurationUpdateRequest: {
             provider: string;
             enabled: boolean;

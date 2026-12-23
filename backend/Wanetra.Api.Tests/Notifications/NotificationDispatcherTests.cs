@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Wanetra.Application.Notifications;
 using Wanetra.Infrastructure.Notifications;
 using Wanetra.Domain;
@@ -47,6 +48,41 @@ public class NotificationDispatcherTests
         await DispatchAsync(factory, NotificationTrigger.Opened, eventId);
 
         Assert.False(await FlagAsync(factory, e => e.NotificationSent));
+    }
+
+    [Fact]
+    public async Task Unreadable_secrets_leave_delivery_pending_until_secrets_are_readable_again()
+    {
+        await using var factory = new WanetraApiFactory();
+        var eventId = await SeedEventAsync(factory);
+        await SeedConfigAsync(
+            factory,
+            "webhook",
+            """{"url":"https://example.com/hook","headers":{"X-Token":"enc:v1:not-a-valid-payload"}}""",
+            secretsEncrypted: true);
+
+        var blocked = await DispatchAsync(factory, NotificationTrigger.Opened, eventId);
+
+        Assert.Empty(blocked.Attempts);
+        var delivery = Assert.Single(await DeliveriesAsync(factory));
+        Assert.Equal(NotificationDeliveryStatus.Pending, delivery.Status);
+        Assert.Null(delivery.LastErrorSummary);
+        Assert.Equal(0, delivery.AttemptCount);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<Infrastructure.Persistence.WanetraDbContext>();
+            var configuration = await db.NotificationConfigurations.SingleAsync();
+            configuration.ConfigurationJson = """{"url":"https://example.com/hook","headers":{"X-Token":"secret"}}""";
+            await db.SaveChangesAsync();
+        }
+
+        var retried = await DispatchPendingAsync(factory);
+
+        Assert.Single(retried.Sent);
+        delivery = Assert.Single(await DeliveriesAsync(factory));
+        Assert.Equal(NotificationDeliveryStatus.Delivered, delivery.Status);
+        Assert.True(await FlagAsync(factory, e => e.NotificationSent));
     }
 
     [Fact]
@@ -173,7 +209,7 @@ public class NotificationDispatcherTests
     public async Task Ntfy_sends_put_with_title_and_auth()
     {
         var handler = new RecordingHandler(HttpStatusCode.OK);
-        var provider = new NtfyNotificationProvider(new HttpClient(handler));
+        var provider = new NtfyNotificationProvider(new HttpClient(handler), NullLogger<NtfyNotificationProvider>.Instance);
         var message = NotificationMessageBuilder.Test("ntfy");
 
         await provider.SendAsync(
@@ -194,7 +230,7 @@ public class NotificationDispatcherTests
     public async Task Webhook_payload_excludes_secrets()
     {
         var handler = new RecordingHandler(HttpStatusCode.OK);
-        var provider = new WebhookNotificationProvider(new HttpClient(handler));
+        var provider = new WebhookNotificationProvider(new HttpClient(handler), NullLogger<WebhookNotificationProvider>.Instance);
         var message = new NotificationMessage("t", "b", "connection.degraded", DateTime.UtcNow, 412, 823, -49.9);
 
         await provider.SendAsync(
@@ -211,7 +247,7 @@ public class NotificationDispatcherTests
     [Fact]
     public async Task Webhook_non_success_throws()
     {
-        var provider = new WebhookNotificationProvider(new HttpClient(new RecordingHandler(HttpStatusCode.InternalServerError)));
+        var provider = new WebhookNotificationProvider(new HttpClient(new RecordingHandler(HttpStatusCode.InternalServerError)), NullLogger<WebhookNotificationProvider>.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             provider.SendAsync(
@@ -241,7 +277,11 @@ public class NotificationDispatcherTests
         await db.SaveChangesAsync();
         return degradationEvent.Id;
     }
-    private static async Task SeedConfigAsync(WanetraApiFactory factory, string providerName, string json)
+    private static async Task SeedConfigAsync(
+        WanetraApiFactory factory,
+        string providerName,
+        string json,
+        bool secretsEncrypted = false)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<Infrastructure.Persistence.WanetraDbContext>();
@@ -250,6 +290,7 @@ public class NotificationDispatcherTests
             Provider = providerName,
             Enabled = true,
             ConfigurationJson = json,
+            SecretsEncrypted = secretsEncrypted,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         });

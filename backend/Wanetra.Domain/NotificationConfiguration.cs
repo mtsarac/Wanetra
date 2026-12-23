@@ -8,6 +8,12 @@ public class NotificationConfiguration
 
     public string ConfigurationJson { get; set; } = "{}";
 
+    public bool SecretsUnreadable { get; set; }
+
+    public bool SecretsEncrypted { get; set; }
+
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+
+    public IReadOnlyList<string> RetainedSecretPaths { get; set; } = [];
 }

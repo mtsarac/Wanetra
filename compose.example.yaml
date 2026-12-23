@@ -10,6 +10,11 @@ services:
       WANETRA_DATA_PATH: ${WANETRA_DATA_PATH:-/data}
       WANETRA_AUTH: ${WANETRA_AUTH:-}
       WANETRA_ALLOWED_HOSTS: ${WANETRA_ALLOWED_HOSTS:-}
+      WANETRA_LOG_FORMAT: ${WANETRA_LOG_FORMAT:-}
+      WANETRA_DATA_PROTECTION_CERTIFICATE: ${WANETRA_DATA_PROTECTION_CERTIFICATE:-}
+      WANETRA_DATA_PROTECTION_CERTIFICATE_PASSWORD: ${WANETRA_DATA_PROTECTION_CERTIFICATE_PASSWORD:-}
+      WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS: ${WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS:-}
+      WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS_PASSWORD: ${WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS_PASSWORD:-}
       DataRetention__Days: ${DataRetention__Days:-}
       Probes__Enabled: ${Probes__Enabled:-}
       Probes__IntervalSeconds: ${Probes__IntervalSeconds:-}
@@ -26,6 +31,8 @@ services:
       net.ipv4.ping_group_range: "0 2147483647"
     volumes:
       - wanetra-data:/data
+      # Mount the key-ring certificate read-only, outside the data volume:
+      # - ./certs/data-protection.pfx:/certs/data-protection.pfx:ro
 
 volumes:
   wanetra-data:

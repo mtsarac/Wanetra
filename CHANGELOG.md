@@ -8,6 +8,7 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 
 - Release images are signed with keyless cosign through GitHub OIDC, and the README shows how to verify a tag.
 - Automatic database backup before migrations: at startup, when there are pending migrations, Wanetra writes a `VACUUM INTO` copy to `/data/backups` and keeps the five most recent ones. The SQLite database now runs in WAL mode.
+- Optional JSON console logging with `WANETRA_LOG_FORMAT=json`; the request id is part of the request log scope.
 
 ### Changed
 
@@ -19,6 +20,12 @@ All notable changes to Wanetra will be documented here. The format follows [Keep
 ### Fixed
 
 - Database upgrade removes notification deliveries that do not name exactly one target, since they violate the one-target rule, and logs their count and IDs at warning level. This migration keeps the NotificationDeliveries AUTOINCREMENT high-water mark, and the latest probe rollup buckets are read with one grouped query instead of one query per target.
+- Notification deliveries log only the provider name, status code and duration. The HTTP client request logs that printed the configured ntfy and webhook URLs, which can carry a secret in the path, are suppressed for those clients.
+- Notification secret saves keep every blank or omitted field byte-for-byte regardless of key ring health, so webhook objects or headers that differ only in case survive with their stored order intact, normal saves leave the stored ciphertext unchanged, and the headers the webhook sends are identical before and after a blank headers save; explicitly submitted nonblank secret values are always encrypted even when they equal the stored ciphertext; deliveries attempted while secrets are unreadable stay pending and are retried once the secrets are readable again; and the save response is a fresh read of the saved rows, so `SecretsUnreadable` always agrees with an immediate GET instead of prefix matching. The unreadable-secrets banner names the affected channels and recommends restoring a key ring that contains every key used to encrypt them or re-entering the affected secrets.
+
+### Security
+
+- ntfy passwords and tokens and webhook header values are encrypted at rest with ASP.NET Core Data Protection. The key ring lives in `/data/keys`, existing plaintext values are migrated on the first start (the WAL is checkpointed and the database rewritten with `VACUUM` afterwards), `WANETRA_DATA_PROTECTION_CERTIFICATE` can protect the key ring with a certificate, and `WANETRA_DATA_PROTECTION_CERTIFICATE_PREVIOUS` keeps old keys readable during rotation. If the key ring is lost, the notification settings show the secrets as unreadable instead of clearing or rewriting them, saving settings keeps the unreadable stored ciphertext byte-identical until new values are entered, and notifications are not sent until they are entered again. Backups made before this version still contain plaintext notification secrets: rotate those credentials and treat the old backups as secret. Two residual risks remain after the upgrade: the automatic pre-migration backup in `/data/backups` still holds the old plaintext secrets, so delete or protect that copy and rotate those credentials, and SQLite may keep deleted plaintext pages in the database file even after the migration, so rotate the notification credentials after upgrading.
 
 ## [0.4.3] - 2026-11-05
 

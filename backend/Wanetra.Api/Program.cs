@@ -6,6 +6,7 @@ using Wanetra.Application.Lan;
 using Wanetra.Application.Probes;
 using Wanetra.Application.SpeedTests;
 using Wanetra.Api.Auth;
+using Wanetra.Api.Secrets;
 using Wanetra.Api.Endpoints;
 using Prometheus;
 using Wanetra.Api.Contracts;
@@ -14,6 +15,7 @@ using Wanetra.Application;
 using Wanetra.Infrastructure;
 using Wanetra.Domain;
 using Wanetra.Infrastructure.Persistence;
+using Wanetra.Api.Logging;
 
 const string allowedHostsKey = "AllowedHosts";
 const string allowedHostsEnvironmentVariable = "WANETRA_ALLOWED_HOSTS";
@@ -37,6 +39,7 @@ static string StripPort(string host)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+LoggingSetup.Configure(builder.Logging, builder.Configuration);
 var extraAllowedHosts = builder.Configuration[allowedHostsEnvironmentVariable]
     ?.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     .Select(StripPort)
@@ -53,6 +56,7 @@ if (extraAllowedHosts is { Length: > 0 })
 var dataPath = Path.GetFullPath(
     builder.Configuration["WANETRA_DATA_PATH"] ?? "/data",
     builder.Environment.ContentRootPath);
+builder.Services.AddWanetraDataProtection(builder.Configuration, dataPath);
 builder.Services.AddSingleton<WanetraMetrics>();
 builder.Services.AddSingleton<ISpeedTestMetrics>(services => services.GetRequiredService<WanetraMetrics>());
 builder.Services.AddSingleton<IProbeMetrics>(services => services.GetRequiredService<WanetraMetrics>());
@@ -71,6 +75,13 @@ builder.Services.AddOpenApi(options =>
             schema.Type = context.JsonPropertyInfo is { IsGetNullable: true }
                 ? JsonSchemaType.String | JsonSchemaType.Null
                 : JsonSchemaType.String;
+        }
+
+        if (context.JsonPropertyInfo is null
+            && context.JsonTypeInfo.Type == typeof(NotificationConfigurationUpdateRequest))
+        {
+            schema.Description =
+                "Updates one notification channel. Blank or omitted secret fields (ntfy password and token, webhook headers) keep the stored value byte-for-byte; an explicit nonblank value replaces it, and webhook headers are replaced as a whole object, so submit every header you want to keep.";
         }
 
         if (context.ParameterDescription is null
@@ -186,6 +197,7 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
 }));
 
 await app.Services.InitializeDatabaseAsync();
+await app.Services.MigrateNotificationSecretsAsync();
 await app.Services.GetRequiredService<StartupInitializer>().InitializeAsync(CancellationToken.None);
 
 app.UseHttpMetrics();
