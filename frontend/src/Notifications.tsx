@@ -72,6 +72,9 @@ export default function NotificationsPanel() {
   const ntfyEnabled = ntfyOverride ?? ntfyStored?.enabled ?? false
   const webhookEnabled = webhookOverride ?? webhookStored?.enabled ?? false
 
+  const unreadableProviders = (stored.data?.configurations ?? []).filter((item) => item.secretsUnreadable).map((item) => item.provider)
+  const secretsUnreadable = unreadableProviders.length > 0
+
   const save = useMutation({
     mutationFn: () => api.saveNotifications([
       { provider: 'ntfy', enabled: ntfyEnabled, configurationJson: ntfyJson(ntfy) },
@@ -118,6 +121,11 @@ export default function NotificationsPanel() {
           </div>
           <span className="muted">Blank fields keep stored secrets</span>
         </div>
+        {secretsUnreadable && (
+          <div className="error" role="alert">
+            Stored secrets for {unreadableProviders.join(' and ')} cannot be decrypted, so those notifications will not be sent. Restore a key ring that contains every key used to encrypt them, or re-enter the affected secrets and save.
+          </div>
+        )}
         {message && (
           <div className={save.isError || test.isError ? 'error' : 'notice'} role={save.isError || test.isError ? 'alert' : 'status'}>
             {message}

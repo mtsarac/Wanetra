@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Wanetra.Api.Contracts;
 
@@ -171,9 +170,10 @@ public class NotificationApiTests
         Assert.Equal(HttpStatusCode.OK, update.StatusCode);
 
         using var scope = factory.Services.CreateScope();
-        var stored = await scope.ServiceProvider.GetRequiredService<Wanetra.Infrastructure.Persistence.WanetraDbContext>()
-            .NotificationConfigurations.SingleAsync(configuration => configuration.Provider == "ntfy");
-        using var document = System.Text.Json.JsonDocument.Parse(stored.ConfigurationJson);
+        var stored = await scope.ServiceProvider.GetRequiredService<Wanetra.Domain.INotificationConfigurationRepository>()
+            .ListAsync(CancellationToken.None);
+        using var document = System.Text.Json.JsonDocument.Parse(
+            stored.Single(configuration => configuration.Provider == "ntfy").ConfigurationJson);
         Assert.Equal("https://ntfy.sh", document.RootElement.GetProperty("serverUrl").GetString());
         Assert.Equal("wanetra", document.RootElement.GetProperty("topic").GetString());
         Assert.Equal("private-password", document.RootElement.GetProperty("password").GetString());

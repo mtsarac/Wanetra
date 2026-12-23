@@ -130,12 +130,12 @@ describe('notification settings', () => {
       {
         id: 1, provider: 'ntfy', enabled: true, hasConfiguration: true, updatedAt: '',
         serverUrl: 'https://ntfy.sh', topic: 'wanetra', priority: 'default', tags: null,
-        method: null, hasUrl: false, hasHeaders: false, hasCredentials: true,
+        method: null, hasUrl: false, hasHeaders: false, hasCredentials: true, secretsUnreadable: false,
       },
       {
         id: 2, provider: 'webhook', enabled: false, hasConfiguration: false, updatedAt: '',
         serverUrl: null, topic: null, priority: null, tags: null, method: null,
-        hasUrl: false, hasHeaders: false, hasCredentials: false,
+        hasUrl: false, hasHeaders: false, hasCredentials: false, secretsUnreadable: false,
       },
     ] })
     const save = vi.spyOn(api, 'saveNotifications').mockResolvedValue({ configurations: [] })
@@ -160,7 +160,7 @@ describe('notification settings', () => {
       {
         id: 4, provider: 'webhook', enabled: true, hasConfiguration: true, updatedAt: '',
         serverUrl: null, topic: null, priority: null, tags: null, method: 'PUT',
-        hasUrl: true, hasHeaders: true, hasCredentials: false,
+        hasUrl: true, hasHeaders: true, hasCredentials: false, secretsUnreadable: false,
       },
     ] })
     const test = vi.spyOn(api, 'testNotification').mockResolvedValue(undefined)
@@ -171,6 +171,27 @@ describe('notification settings', () => {
 
     await waitFor(() => expect(test).toHaveBeenCalledWith({ id: 4 }))
     expect((await screen.findByRole('status')).textContent).toContain('Test notification sent.')
+  })
+
+  it('names the channels with unreadable secrets and how to recover them', async () => {
+    vi.spyOn(api, 'getNotifications').mockResolvedValue({ configurations: [
+      {
+        id: 7, provider: 'ntfy', enabled: true, hasConfiguration: true, updatedAt: '',
+        serverUrl: 'https://ntfy.sh', topic: 'wanetra', priority: 'default', tags: null,
+        method: null, hasUrl: false, hasHeaders: false, hasCredentials: true, secretsUnreadable: true,
+      },
+      {
+        id: 8, provider: 'webhook', enabled: true, hasConfiguration: true, updatedAt: '',
+        serverUrl: null, topic: null, priority: null, tags: null,
+        method: 'POST', hasUrl: true, hasHeaders: false, hasCredentials: false, secretsUnreadable: true,
+      },
+    ] })
+    renderWithClient(<NotificationsPanel />)
+
+    const alert = (await screen.findByRole('alert')).textContent ?? ''
+    expect(alert).toContain('ntfy and webhook')
+    expect(alert).toContain('key ring that contains every key used to encrypt them')
+    expect(alert).toContain('re-enter the affected secrets')
   })
 })
 
